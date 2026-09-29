@@ -6,6 +6,7 @@
 #'
 #' @usage data(mySigmaVAR)
 #'
+#' @author Rebecca M. Kuiper
 #' @examples
 #' data(mySigmaVAR)
 #'

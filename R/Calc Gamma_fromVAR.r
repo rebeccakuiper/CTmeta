@@ -8,6 +8,7 @@
 #' @param SigmaVAR Residual covariance matrix of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
 #'
 #' @return This function returns the stationary covariance matrix, that is, the contemporaneous covariance matrix of the data.
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @export
 #' @examples

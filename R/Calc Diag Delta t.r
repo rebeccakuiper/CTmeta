@@ -12,6 +12,7 @@
 #' @param xstart_DeltaT Optional. Starting value for DeltaT. If you see in the SigmaVAR-plot a DeltaT for which SigmaVAR is diagonal (i.e., the covariances are zero) and the function renders DeltaT_diag = 0 as a solution, then change this start value accordingly. By default, xstart_DeltaT = 1
 #'
 #' @return The output renders the time-interval for which the (discrete-time) residual covariance matrix (SigmaVAR) is diagonal (DeltaT_diag), together with that diagonal SigmaVAR and corresponding lagged-effects matrix Phi (i.e., SigmaVAR(DeltaT_diag) and Phi(DeltaT_diag)).
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @importFrom nleqslv nleqslv
 #' @export
@@ -518,7 +519,15 @@ DiagDeltaT <- function(Phi = NULL, SigmaVAR = NULL, Drift = NULL, Sigma = NULL, 
     Phi_DeltaT <- V %*% (D_Phi^DeltaT) %*% invV
 
     #Gamma <- Gamma.fromVAR <- function(Phi_DeltaT, S)
-    Sxy <- sqrt(diag(diag(Gamma)))
+    # Note: sqrt(diag(diag(Gamma))) is NOT used here -- for a 1x1 Gamma, diag(x) with a single
+    # non-integer x is R's "create an x-by-x identity matrix" shorthand (see ?diag), not "a 1x1
+    # matrix containing x"; and Check_Gamma()-style validation elsewhere in this package explicitly
+    # allows Gamma to be a bare scalar (not a matrix at all) when q = 1, which diag()/nrow() on
+    # their own don't handle either. Coercing via as.matrix(Gamma) first makes both
+    # diag(sqrt(diag(.)), nrow = nrow(.)) safe and correct for every q, including q = 1 (see
+    # Calc CovMx stand Phi.r).
+    Gamma_mat <- as.matrix(Gamma)
+    Sxy <- diag(sqrt(diag(Gamma_mat)), nrow = nrow(Gamma_mat))
     Gamma_s <- solve(Sxy) %*% Gamma %*% solve(Sxy)
     Phi_DeltaT_s <- solve(Sxy) %*% Phi_DeltaT %*% Sxy
     S_s <- solve(Sxy) %*% S %*% solve(Sxy)

@@ -17,4 +17,7 @@ An example of data; for q = 2 variables and 1000 observations.
 data(myData)
 
 }
+\author{
+Rebecca M. Kuiper
+}
 \keyword{datasets}

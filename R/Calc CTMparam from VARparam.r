@@ -10,6 +10,7 @@
 #' Note that if Phi and SigmaVAR are known, Gamma can be calculated; hence, either SigmaVAR or Gamma is needed as input.
 #'
 #' @return The output renders the continuous-time equivalent matrices of the discrete-times ones, together with some checks (namely, the stability of the process and uniqueness of the solution; see the function 'ChecksCTM' for checks on all matrices).
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @importFrom expm logm
 #' @export
@@ -195,16 +196,27 @@ if(is.null(SigmaVAR) & is.null(Gamma)){
     }
   }
 
-  Sxy <- sqrt(diag(diag(Gamma)))
+  # Note: sqrt(diag(diag(Gamma))) is NOT used here -- for a 1x1 Gamma, diag(x) with a single
+  # non-integer x is R's "create an x-by-x identity matrix" shorthand (see ?diag), not "a 1x1
+  # matrix containing x"; and Check_Gamma()-style validation elsewhere in this package explicitly
+  # allows Gamma to be a bare scalar (not a matrix at all) when q = 1, which diag()/nrow() on
+  # their own don't handle either. Coercing via as.matrix(Gamma) first makes both
+  # diag(sqrt(diag(.)), nrow = nrow(.)) safe and correct for every q, including q = 1 (see
+  # Calc CovMx stand Phi.r).
+  Gamma_mat <- as.matrix(Gamma)
+  Sxy <- diag(sqrt(diag(Gamma_mat)), nrow = nrow(Gamma_mat))
   Gamma_s <- solve(Sxy) %*% Gamma %*% solve(Sxy)
   Drift_s <- solve(Sxy) %*% (-B) %*% Sxy
   Sigma_s <- solve(Sxy) %*% Sigma %*% solve(Sxy)
   #
-  diagS <- diag(Sigma)
+  diagS <- diag(as.matrix(Sigma))
   if(any(diagS < 0)){
     ResidCorrMx <- "Since the CT residual covariance matrix Sigma has at least one negative diagonal element (i.e., negative residual variance), the corresponding CT residual correlation matrix 'ResidCorrMx' cannot be calculated."
   }else{
-    S <- sqrt(diag(diagS))
+    # Same diag() gotcha as above: diagS is already a vector (the extracted diagonal), so
+    # diag(diagS) alone would hit the same 1x1 shorthand trap; diag(sqrt(diagS), nrow = length(diagS))
+    # is the dimension-safe equivalent (length() is always safe here, since diagS is already a plain vector).
+    S <- diag(sqrt(diagS), nrow = length(diagS))
     ResidCorrMx <- solve(S) %*% Sigma %*% solve(S)
   }
 

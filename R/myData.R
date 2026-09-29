@@ -6,6 +6,7 @@
 #'
 #' @usage data(myData)
 #'
+#' @author Rebecca M. Kuiper
 #' @examples
 #' data(myData)
 #'

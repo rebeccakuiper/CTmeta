@@ -6,6 +6,7 @@
 #'
 #' @usage data(myPhi)
 #'
+#' @author Rebecca M. Kuiper
 #' @examples
 #' data(myPhi)
 #'

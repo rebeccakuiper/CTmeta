@@ -71,3 +71,6 @@ MaxDeltaT(DeltaT, out_VAR)
 ggPhiPlot(DeltaT, out_VAR)
 
 }
+\author{
+Rebecca M. Kuiper
+}

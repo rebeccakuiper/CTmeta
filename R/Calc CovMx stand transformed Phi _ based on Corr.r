@@ -1,4 +1,3 @@
-
 #' TransPhi_Corr
 #'
 #' Calculates the (vectorized) transformed standardized Phi, their covariance matrix, the corresponding elliptical 95\% confidence interval (CI) from a correlation matrix with contemporaneous and lagged correlations. There is also an interactive web application on my website: Standardizing and/or transforming lagged regression estimates (\url{https://www.uu.nl/staff/RMKuiper/Websites\%20\%2F\%20Shiny\%20apps}).
@@ -12,6 +11,7 @@
 #' @param alpha Optional. The alpha level in determining the (1-alpha)*100\% CI. By default, alpha = 0.05; resulting in a 95\% CI.
 #'
 #' @return This function returns i) the vectorized transformed standardized order-1 lagged effects (i.e., for DeltaTStar), both a) wave-independent and b) wave-specific ones; and ii) if N is part of input, their covariance matrix and the corresponding elliptical/multivariate 95\% CI. Additionally, it renders iii) SigmaVAR, the residual covariance matrix for DeltaTStar, and iv) Gamma, the stationary covariance matrix, also both the a) wave-independent and b) wave-specific ones.
+#' @author Rebecca M. Kuiper
 #' @export
 #' @examples
 #'
@@ -42,6 +42,7 @@
 #'
 #'
 #' # Example with full (lagged) correlation matrix corr_YXYX
+#' # 2 waves and 2 variables
 #' corr_YXYX <- matrix(c(1.00, 0.40, 0.63, 0.34,
 #' 0.40, 1.00, 0.31, 0.63,
 #' 0.63, 0.31, 1.00, 0.41,
@@ -173,20 +174,20 @@ TransPhi_Corr <- function(DeltaTStar, DeltaT = 1, N = NULL, waves = 2, corr_lagg
 
   if(is.null(corr_lagged)){
 
-  # Check on corr_YXYX
-  if(is.null(dim(corr_YXYX))){
-    if(!is.null(length(corr_YXYX))){ # Should be matrix
-      ErrorMessage <- (paste0("The argument 'corr_YXYX' is not a matrix. ",
-                              "It should be a matrix of size (q x waves) times (q x waves), with q the number of variables and waves the number of time points."))
-      return(ErrorMessage)
-      stop(ErrorMessage)
-    }else{
-      ErrorMessage <- (paste0("The argument 'corr_YXYX' is not found: The (lagged) correlation matrix corr_YXYX is unknown, but should be part of the input."))
-      return(ErrorMessage)
-      stop(ErrorMessage)
+    # Check on corr_YXYX
+    if(is.null(dim(corr_YXYX))){
+      if(!is.null(length(corr_YXYX))){ # Should be matrix
+        ErrorMessage <- (paste0("The argument 'corr_YXYX' is not a matrix. ",
+                                "It should be a matrix of size (q x waves) times (q x waves), with q the number of variables and waves the number of time points."))
+        return(ErrorMessage)
+        stop(ErrorMessage)
+      }else{
+        ErrorMessage <- (paste0("The argument 'corr_YXYX' is not found: The (lagged) correlation matrix corr_YXYX is unknown, but should be part of the input."))
+        return(ErrorMessage)
+        stop(ErrorMessage)
+      }
     }
-  }
-  # Should be square matrix
+    # Should be square matrix
     #if(dim(corr_YXYX)[1] != dim(corr_YXYX)[2] | length(dim(corr_YXYX)) != 2){
     #  ErrorMessage <- (paste0("The argument 'corr_YXYX' is not a matrix of size (q x waves) times (q x waves), with q the number of variables and waves the number of time point. Currently, it is of size ", dim(corr_YXYX)))
     #  stop(ErrorMessage)
@@ -222,16 +223,16 @@ TransPhi_Corr <- function(DeltaTStar, DeltaT = 1, N = NULL, waves = 2, corr_lagg
 
     q <- dim(corr_YXYX)[1]/waves
 
-    RYY <- NULL
-    RYX <- NULL
-    RXY <- NULL
-    RXX <- NULL
+    RYY_w <- NULL
+    RYX_w <- NULL
+    RXY_w <- NULL
+    RXX_w <- NULL
     for(w in 2:waves){
       #w <- 2
-      RYY[[w]] <- corr_lagged[(1+(w-2)*q):((w-1)*q), (1+(w-2)*q):((w-1)*q)]
-      RYX[[w]] <- corr_lagged[(1+(w-2)*q):((w-1)*q), (1+(w-1)*q):(w*q)]
-      RXY[[w]] <- corr_lagged[(1+(w-1)*q):(w*q), (1+(w-2)*q):((w-1)*q)]
-      RXX[[w]] <- corr_lagged[(1+(w-1)*q):(w*q), (1+(w-1)*q):(w*q)]
+      RYY_w[[w]] <- corr_YXYX[(1+(w-2)*q):((w-1)*q), (1+(w-2)*q):((w-1)*q)]
+      RYX_w[[w]] <- corr_YXYX[(1+(w-2)*q):((w-1)*q), (1+(w-1)*q):(w*q)]
+      RXY_w[[w]] <- corr_YXYX[(1+(w-1)*q):(w*q), (1+(w-2)*q):((w-1)*q)]
+      RXX_w[[w]] <- corr_YXYX[(1+(w-1)*q):(w*q), (1+(w-1)*q):(w*q)]
     }
 
 
@@ -317,126 +318,115 @@ TransPhi_Corr <- function(DeltaTStar, DeltaT = 1, N = NULL, waves = 2, corr_lagg
 
 
   warning <- "No warnings (since there are no complex eigenvalues)"
-  if(waves > 2){
-    # Transform wave-specific Phi(DeltaT) to wave-specific Phi(DeltaTStar)
-    Phi_w <- NULL
-    TransPhi_w <- NULL
-    vecTransPhi_w <- NULL
-    SigmaVAR_w <- NULL
-    Gamma_w <- NULL
-    CovMx_w <- NULL
-    multiCI_w <- NULL
-    for(w in 2:waves){
-      #w <- 2
+  # Transform wave-specific Phi(DeltaT) to wave-specific Phi(DeltaTStar)
+  Phi_w <- NULL
+  TransPhi_w <- NULL
+  vecTransPhi_w <- NULL
+  SigmaVAR_w <- NULL
+  Gamma_w <- NULL
+  CovMx_w <- NULL
+  multiCI_w <- NULL
+  for(w in 2:waves){
+    #w <- 2
+    #
+    # Calculate wave-specific Phi(DeltaT)
+    Phi_w[[w]] <- t(solve(RXX_w[[w]]) %*% RXY_w[[w]])
+    #
+    if(ratioDeltaT[(w-1)] != 1){
       #
-      # Calculate wave-specific Phi(DeltaT)
-      Phi_w[[w]] <- t(solve(RXX_w[[w]]) %*% RXY_w[[w]])
+      # Transform wave-specific Phi(DeltaT) to wave-specific Phi(DeltaTStar)
+      eigenPhi <- eigen(Phi_w[[w]])
+      V <- eigenPhi$vectors
+      D <- diag(eigenPhi$values)
+      TransPhi_w[[w]] <- V %*% D^ratioDeltaT[(w-1)] %*% solve(V)
       #
-      if(ratioDeltaT[(w-1)] != 1){
-        #
-        # Transform wave-specific Phi(DeltaT) to wave-specific Phi(DeltaTStar)
-        eigenPhi <- eigen(Phi_w[[w]])
-        V <- eigenPhi$vectors
-        D <- diag(eigenPhi$values)
-        TransPhi_w[[w]] <- V %*% D^ratioDeltaT[(w-1)] %*% solve(V)
-        #
-        if(any(is.complex(eigenPhi$values))){
-          if(DeltaTStar%%DeltaT == 0){
-            warning <- "There is at least one pair of complex eigenvalues and the ratio of DeltaTs (i.e., DeltaT*/DeltaT) is not an integer, so the solution for Phi(DeltaT*) is NOT unique."
-          }else{
-            warning <- "There is at least one pair of complex eigenvalues, but the ratio of DeltaTs (i.e., DeltaT*/DeltaT) is an integer, so the solution for Phi(DeltaT*) is unique."
-          }
-          if(all(Im(TransPhi) == 0)){
-            TransPhi_w[[w]] <- Re(TransPhi_w[[w]])
-          }
+      if(any(is.complex(eigenPhi$values))){
+        # DeltaTStar%%DeltaT == 0 means the ratio IS an integer (the unique/safe case)
+        if(DeltaTStar%%DeltaT != 0){
+          warning <- "There is at least one pair of complex eigenvalues and the ratio of DeltaTs (i.e., DeltaT*/DeltaT) is not an integer, so the solution for Phi(DeltaT*) is NOT unique."
+        }else{
+          warning <- "There is at least one pair of complex eigenvalues, but the ratio of DeltaTs (i.e., DeltaT*/DeltaT) is an integer, so the solution for Phi(DeltaT*) is unique."
         }
-        #
-        RXY_w[[w]] <- RXX_w[[w]] %*% t(TransPhi_w[[w]])
-        RYX_w[[w]] <- t(RXY_w[[w]])
-        # RYY and RXX remain the same!
-      } else{
-        TransPhi_w[[w]] <- Phi_w[[w]]
-        #
-        warning <- "No warnings (since there are no complex eigenvalues)"
+        if(all(abs(Im(TransPhi_w[[w]])) < 1e-8)){
+          TransPhi_w[[w]] <- Re(TransPhi_w[[w]])
+        }
       }
-      vecTransPhi_w[[w]] <- as.vector(t(TransPhi_w[[w]]))
-
-      SigmaVAR_w[[w]] <- RYY_w[[w]] - RYX_w[[w]]  %*%  solve(RXX_w[[w]]) %*% RXY_w[[w]]
-      Gamma_w[[w]] <- RXX_w[[w]]
-
-
-      if(!is.null(N)){
-
-        CovMx_w[[w]] <- kronecker(SigmaVAR_w[[w]], solve(Gamma_w[[w]])) / (N-q)
-
-        # Determine points on 95% LL contour
-        mu_Phi <- vecTransPhi_w[[w]]
-        CovMx_Phi <- CovMx_w[[w]]
-        eigenCovMx <- eigen(CovMx_Phi)
-        lambda <- eigenCovMx$val # elt.wise[(eigenvalSigmaVAR / eigenvalGamma)] / (N-q)
-        if(any(is.complex(lambda))){
-          if(warning == "No warnings (since there are no complex eigenvalues)"){
-            warning <- NULL
-          }
-          warning <- c(warning,
-                       paste("Some of the eigenvalues of the covariance matrix of Phi are complex (i.e., not real).",
-                             "The corresponding confidence interval(s), in $multiCI_vecStandPhi_DeltaT, are NA.")
-          )
-          which_lambda <- which(Im(eigenCovMx$val) != 0)
-          lambda[which_lambda] <- 0
-          lambda <- Re(lambda)
-        }
-        if(any(lambda < 0)){
-          if(warning == "No warnings (since there are no complex eigenvalues)"){
-            warning <- NULL
-          }
-          warning <- c(warning,
-                       paste("Some of the eigenvalues of the covariance matrix of Phi are negative.",
-                             "The corresponding confidence interval(s), in $multiCI_vecStandPhi_DeltaT, are NA.")
-          )
-          which_lambda <- which(eigenCovMx$val < 0)
-          lambda[which_lambda] <- 0
-        }
-        E <- eigenCovMx$vec
-        #df1F <- q*q*qf(p=alpha, df1=q*q, df2=(N-q*q), lower.tail=FALSE)
-        Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE) # for large N, df1F goes to Chi2
-        LB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-        UB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-        LL <- matrix(NA, nrow=q*q, ncol=2)
-        teller <- 0
-        for(row in 1:q){
-          for(column in 1:q){
-            teller <- teller + 1
-            #LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-            #UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-            LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-            UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-            LL[teller,1] <- t(LB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (LB_vecPhi[teller,]-mu_Phi)
-            LL[teller,2] <- t(UB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (UB_vecPhi[teller,]-mu_Phi)
-          }
-        }
-        minPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, min)
-        maxPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, max)
-        if(any(lambda <= 0)){
-          minPhi[which_lambda] <- NA
-          maxPhi[which_lambda] <- NA
-        }
-        multiCI_w[[w]] <- rbind(minPhi, maxPhi)
-        rownames(multiCI) <- c("LB", "UB")
-        sub = NULL
-        for(i in 1:q){
-          sub = c(sub, paste0("Phi", i, 1:q, sep=""))
-        }
-        colnames(multiCI) <- sub
-      }
+      #
+      RXY_w[[w]] <- RXX_w[[w]] %*% t(TransPhi_w[[w]])
+      RYX_w[[w]] <- t(RXY_w[[w]])
+      # RYY and RXX remain the same!
+    } else{
+      TransPhi_w[[w]] <- Phi_w[[w]]
+      #
+      warning <- "No warnings (since there are no complex eigenvalues)"
     }
+    vecTransPhi_w[[w]] <- as.vector(t(TransPhi_w[[w]]))
+
+    SigmaVAR_w[[w]] <- RYY_w[[w]] - RYX_w[[w]]  %*%  solve(RXX_w[[w]]) %*% RXY_w[[w]]
+    Gamma_w[[w]] <- RXX_w[[w]]
 
 
+    if(!is.null(N)){
+
+      CovMx_w[[w]] <- kronecker(SigmaVAR_w[[w]], solve(Gamma_w[[w]])) / (N-q)
+
+      # Determine the elliptical/multivariate (1-alpha)*100% CI for each element of vecPhi. This is
+      # the EXACT projection of the confidence ellipsoid {x : (x-mu)'CovMx^-1(x-mu) <= Chi2} onto
+      # each coordinate, mu_k +/- sqrt(Chi2 * CovMx_kk); see the identical fix (and its rationale) in
+      # StandPhi() / Calc CovMx stand Phi.r. Using only the diagonal also sidesteps the previous
+      # "eigenvalues of CovMx are complex" guard entirely: the diagonal of a real matrix is always
+      # real, whether or not CovMx_Phi is (numerically) exactly symmetric, so that check is no
+      # longer needed.
+      mu_Phi <- vecTransPhi_w[[w]]
+      CovMx_Phi <- CovMx_w[[w]]
+      Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
+      CovMx_diag <- diag(CovMx_Phi)
+      if(any(CovMx_diag < 0)){
+        if(warning == "No warnings (since there are no complex eigenvalues)"){
+          warning <- NULL
+        }
+        warning <- c(warning,
+                     paste("Some of the diagonal entries of the covariance matrix of Phi are negative (a numerical artifact of a near-singular covariance matrix).",
+                           "The corresponding confidence interval(s), in $multiCI_vecStandPhi_DeltaT, are NA.")
+        )
+        which_neg <- which(CovMx_diag < 0)
+        CovMx_diag[which_neg] <- NA
+      }
+      halfwidth <- sqrt(Chi2 * CovMx_diag)
+      minPhi <- mu_Phi - halfwidth
+      maxPhi <- mu_Phi + halfwidth
+      multiCI_w[[w]] <- rbind(minPhi, maxPhi)
+      rownames(multiCI_w[[w]]) <- c("LB", "UB")
+      sub = NULL
+      for(i in 1:q){
+        sub = c(sub, paste0("Phi", i, 1:q, sep=""))
+      }
+      colnames(multiCI_w[[w]]) <- sub
+    }
+  }
+
+  if(waves > 2){
     # Determine wave-independent Phi based on averaging correlation matrices
     RYY <- apply(simplify2array(RYY_w[-1]), c(1,2), mean)
     RYX <- apply(simplify2array(RYX_w[-1]), c(1,2), mean)
     RXX <- apply(simplify2array(RXX_w[-1]), c(1,2), mean)
     RXY <- apply(simplify2array(RXY_w[-1]), c(1,2), mean)
+    # Note that this is a legitimate, bug-free closed-form estimator;
+    # it's just not using everything the data contain.
+    # Then, one of the following should be used:
+    # -	Nonlinear least squares / GMM on all pairs at once (staying in the closed-form-correlation-matrix world rather than moving to a full SEM.)
+    #   I have code, see below for more info.
+    # -	Full continuous-time SEM/state-space estimation on the raw (or pseudo-raw) multi-wave data - which is time-consuming.
+    #   This can be done by running ctsem.
+    # Notably, when the nonconsecutive waves do not carry extra info (i.e., there is stationarity), then this would not be needed;
+    # and when there would be extra info (i.e., non-stationarity) that actually implies that something more is going on....
+    #
+    # The first can be found in: PhiSigma_AllPairs (HelpFile - CovMx stand transformed Phi _ based on Corr - Nonconsec waves.r)
+    # The objective_value (best$value) returned is diagnostic, not just a technicality:
+    # it's zero only if a single stationary drift matrix can perfectly reconcile every wave-pair,
+    # so a large value is itself evidence against the stationary CT-Markov assumption
+    # (exactly the kind of thing that stayed invisible in the consecutive-only averaging approach as used in this function,
+    # since that approach never even looks at whether nonconsecutive blocks are consistent).
   }else if (waves == 2){
     RYY <- RYY_w[[2]]
     RYX <- RYX_w[[2]]
@@ -456,58 +446,31 @@ TransPhi_Corr <- function(DeltaTStar, DeltaT = 1, N = NULL, waves = 2, corr_lagg
 
     CovMx <- kronecker(SigmaVAR, solve(Gamma)) / (N-q)
 
-    # Determine points on 95% LL contour
+    # Determine the elliptical/multivariate (1-alpha)*100% CI for each element of vecPhi. This is
+    # the EXACT projection of the confidence ellipsoid {x : (x-mu)'CovMx^-1(x-mu) <= Chi2} onto each
+    # coordinate, mu_k +/- sqrt(Chi2 * CovMx_kk); see the identical fix (and its rationale) in
+    # StandPhi() / Calc CovMx stand Phi.r. Using only the diagonal also sidesteps the previous
+    # "eigenvalues of CovMx are complex" guard entirely: the diagonal of a real matrix is always
+    # real, whether or not CovMx_Phi is (numerically) exactly symmetric, so that check is no longer
+    # needed.
     mu_Phi <- vecTransPhi
     CovMx_Phi <- CovMx
-    eigenCovMx <- eigen(CovMx_Phi)
-    lambda <- eigenCovMx$val # elt.wise[(eigenvalSigmaVAR / eigenvalGamma)] / (N-q)
-    if(any(is.complex(lambda))){
+    Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
+    CovMx_diag <- diag(CovMx_Phi)
+    if(any(CovMx_diag < 0)){
       if(warning == "No warnings (since there are no complex eigenvalues)"){
         warning <- NULL
       }
       warning <- c(warning,
-                   paste("Some of the eigenvalues of the covariance matrix of Phi are complex (i.e., not real).",
+                   paste("Some of the diagonal entries of the covariance matrix of Phi are negative (a numerical artifact of a near-singular covariance matrix).",
                          "The corresponding confidence interval(s), in $multiCI_vecStandPhi_DeltaT, are NA.")
       )
-      which_lambda <- which(Im(eigenCovMx$val) != 0)
-      lambda[which_lambda] <- 0
-      lambda <- Re(lambda)
+      which_neg <- which(CovMx_diag < 0)
+      CovMx_diag[which_neg] <- NA
     }
-    if(any(lambda < 0)){
-      if(warning == "No warnings (since there are no complex eigenvalues)"){
-        warning <- NULL
-      }
-      warning <- c(warning,
-                   paste("Some of the eigenvalues of the covariance matrix of Phi are negative.",
-                         "The corresponding confidence interval(s), in $multiCI_vecStandPhi_DeltaT, are NA.")
-                  )
-      which_lambda <- which(eigenCovMx$val < 0)
-      lambda[which_lambda] <- 0
-    }
-    E <- eigenCovMx$vec
-    #df1F <- q*q*qf(p=alpha, df1=q*q, df2=(N-q*q), lower.tail=FALSE)
-    Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE) # for large N, df1F goes to Chi2
-    LB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-    UB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-    LL <- matrix(NA, nrow=q*q, ncol=2)
-    teller <- 0
-    for(row in 1:q){
-      for(column in 1:q){
-        teller <- teller + 1
-        #LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-        #UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-        LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-        UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-        LL[teller,1] <- t(LB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (LB_vecPhi[teller,]-mu_Phi)
-        LL[teller,2] <- t(UB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (UB_vecPhi[teller,]-mu_Phi)
-      }
-    }
-    minPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, min)
-    maxPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, max)
-    if(any(lambda <= 0)){
-      minPhi[which_lambda] <- NA
-      maxPhi[which_lambda] <- NA
-    }
+    halfwidth <- sqrt(Chi2 * CovMx_diag)
+    minPhi <- mu_Phi - halfwidth
+    maxPhi <- mu_Phi + halfwidth
     multiCI <- rbind(minPhi, maxPhi)
     rownames(multiCI) <- c("LB", "UB")
     sub = NULL
@@ -518,64 +481,64 @@ TransPhi_Corr <- function(DeltaTStar, DeltaT = 1, N = NULL, waves = 2, corr_lagg
   }
 
 
-############################################################################################################
+  ############################################################################################################
 
-    if(waves == 2){
-      if(!is.null(N)){
-        final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
-                      nr_variables = q, nr_waves = waves, N = N,
-                      alpha = alpha,
-                      #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
-                      #
-                      standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
-                      CovMx_vecStandPhi_DeltaTStar = CovMx,
-                      multiCI_vecStandPhi_DeltaTStar = multiCI,
-                      standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
-                      #
-                      warning = warning)
-      } else{
-        final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
-                      nr_variables = q, nr_waves = waves,
-                      #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
-                      #
-                      standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
-                      standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
-                      #
-                      warning = warning)
-      }
-    } else if(waves > 2){
-      if(!is.null(N)){
-        final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
-                      nr_variables = q, nr_waves = waves, N = N,
-                      alpha = alpha,
-                      #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
-                      #
-                      standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
-                      CovMx_vecStandPhi_DeltaTStar = CovMx,
-                      multiCI_vecStandPhi_DeltaTStar = multiCI,
-                      standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
-                      #
-                      standPhi_DeltaTStar_w = TransPhi_w[-1], vecStandPhi_DeltaTStar_w = vecTransPhi_w[-1],
-                      CovMx_vecStandPhi_DeltaTStar_w = CovMx_w[-1],
-                      multiCI_vecStandPhi_DeltaTStar_w = multiCI_w[-1],
-                      standSigmaVAR_DeltaTStar_w = SigmaVAR_w[-1], standGamma_w = Gamma_w[-1],
-                      #
-                      warning = warning)
-      } else{
-        final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
-                      nr_variables = q, nr_waves = waves,
-                      #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
-                      #
-                      standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
-                      standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
-                      #
-                      standPhi_DeltaTStar_w = TransPhi_w[-1], vecStandPhi_DeltaTStar_w = vecTransPhi_w[-1],
-                      standSigmaVAR_DeltaTStar_w = SigmaVAR_w[-1], standGamma_w = Gamma_w[-1],
-                      #
-                      warning = warning)
-      }
+  if(waves == 2){
+    if(!is.null(N)){
+      final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
+                    nr_variables = q, nr_waves = waves, N = N,
+                    alpha = alpha,
+                    #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
+                    #
+                    standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
+                    CovMx_vecStandPhi_DeltaTStar = CovMx,
+                    multiCI_vecStandPhi_DeltaTStar = multiCI,
+                    standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
+                    #
+                    warning = warning)
+    } else{
+      final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
+                    nr_variables = q, nr_waves = waves,
+                    #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
+                    #
+                    standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
+                    standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
+                    #
+                    warning = warning)
     }
-
-    return(final)
+  } else if(waves > 2){
+    if(!is.null(N)){
+      final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
+                    nr_variables = q, nr_waves = waves, N = N,
+                    alpha = alpha,
+                    #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
+                    #
+                    standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
+                    CovMx_vecStandPhi_DeltaTStar = CovMx,
+                    multiCI_vecStandPhi_DeltaTStar = multiCI,
+                    standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
+                    #
+                    standPhi_DeltaTStar_w = TransPhi_w[-1], vecStandPhi_DeltaTStar_w = vecTransPhi_w[-1],
+                    CovMx_vecStandPhi_DeltaTStar_w = CovMx_w[-1],
+                    multiCI_vecStandPhi_DeltaTStar_w = multiCI_w[-1],
+                    standSigmaVAR_DeltaTStar_w = SigmaVAR_w[-1], standGamma_w = Gamma_w[-1],
+                    #
+                    warning = warning)
+    } else{
+      final <- list(DeltaTStar = DeltaTStar, DeltaT = DeltaT,
+                    nr_variables = q, nr_waves = waves,
+                    #corr_lagged = corr_lagged, corr_YXYX = corr_YXYX,
+                    #
+                    standPhi_DeltaTStar = TransPhi, vecStandPhi_DeltaTStar = vecTransPhi,
+                    standSigmaVAR_DeltaTStar = SigmaVAR, standGamma = Gamma,
+                    #
+                    standPhi_DeltaTStar_w = TransPhi_w[-1], vecStandPhi_DeltaTStar_w = vecTransPhi_w[-1],
+                    standSigmaVAR_DeltaTStar_w = SigmaVAR_w[-1], standGamma_w = Gamma_w[-1],
+                    #
+                    warning = warning)
+    }
   }
+
+  return(final)
+}
 

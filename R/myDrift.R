@@ -6,6 +6,7 @@
 #'
 #' @usage data(myDrift)
 #'
+#' @author Rebecca M. Kuiper
 #' @examples
 #' data(myDrift)
 #'

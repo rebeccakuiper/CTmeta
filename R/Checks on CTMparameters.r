@@ -9,6 +9,7 @@
 #' Note that if Drift and Sigma are known, Gamma can be calculated; hence, only one out of SigmaVAR, Sigma, and Gamma is needed as input.
 #'
 #' @return The output renders the conclusions from the checks on the continuous-time lagged-effects model matrices.
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @export
 #' @examples

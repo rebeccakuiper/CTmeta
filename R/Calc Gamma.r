@@ -8,6 +8,7 @@
 #' @param Sigma Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix.
 #'
 #' @return This function returns the stationary covariance matrix, that is, the contemporaneous covariance matrix of the data.
+#' @author Rebecca M. Kuiper
 #' @export
 #' @examples
 #'

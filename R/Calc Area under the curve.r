@@ -8,6 +8,7 @@
 #' @param Drift Optional (either Phi or Drift). Matrix of size q times q of (un)standardized continuous-time lagged effects, called drift matrix. Note that Phi(DeltaT) = expm(Drift*DeltaT). By default, input for Phi is used; only when Phi = NULL, Drift will be used.
 #'
 #' @return The output renders, per element (i,j), the area under the curve for Phi_ij.
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @export
 #' @examples

@@ -57,3 +57,6 @@ VARparam(DeltaT, Drift, Gamma = Gamma)
 #VARparam(DeltaT, out_CTM)
 
 }
+\author{
+Rebecca M. Kuiper
+}

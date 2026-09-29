@@ -129,3 +129,6 @@ Lty <- c(1,2)
 ggPhiPlot(DeltaT = 1, Phi, Stand = 1, SigmaVAR = SigmaVAR, Min = 0, Max = 10, Step = 0.05, WhichElements = WhichElements, Labels = Labels, Col = Col, Lty = Lty)
 
 }
+\author{
+Rebecca M. Kuiper
+}

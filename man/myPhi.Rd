@@ -17,4 +17,7 @@ An example of Phi: a stacked matrix of lagged effects matrices; for q = 2 variab
 data(myPhi)
 
 }
+\author{
+Rebecca M. Kuiper
+}
 \keyword{datasets}

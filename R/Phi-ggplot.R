@@ -21,6 +21,7 @@
 #' @param MaxMinPhi Work in progress, is available in PhiPlot(). Optional. An indicator (TRUE/FALSE) whether vertical lines for the optimum (maximum or minimum) should be added to the plot (TRUE) or not (FALSE). These values are obtained by the function MaxDeltaT(). By default, MaxMinPhi = FALSE; hence, by default, no vertical lines are added.
 #'
 #' @return This function returns a Phi-plot for a range of time intervals.
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @importFrom purrr map
 #' @importFrom ggplot2 ggplot
@@ -262,7 +263,14 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
     }
 
     # Standardize Drift and Gamma
-    Sxy <- sqrt(diag(diag(Gamma)))
+    # Note: sqrt(diag(diag(Gamma))) is NOT used here -- for a 1x1 Gamma, diag(x) with a single
+    # non-integer x is R's "create an x-by-x identity matrix" shorthand (see ?diag), not "a 1x1
+    # matrix containing x"; and Check_Gamma() explicitly allows Gamma to be a bare scalar (not a
+    # matrix at all) when q = 1, which diag()/nrow() on their own don't handle either. Coercing
+    # via as.matrix(Gamma) first makes both diag(sqrt(diag(.)), nrow = nrow(.)) safe and correct
+    # for every q, including q = 1 (see Calc CovMx stand Phi.r).
+    Gamma_mat <- as.matrix(Gamma)
+    Sxy <- diag(sqrt(diag(Gamma_mat)), nrow = nrow(Gamma_mat))
     Gamma <- solve(Sxy) %*% Gamma %*% solve(Sxy)
     Drift <- solve(Sxy) %*% Drift %*% Sxy
     #Sigma_s <- solve(Sxy) %*% Sigma %*% solve(Sxy)
@@ -412,10 +420,32 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
   while (!is.null(dev.list()))  dev.off()  # to reset the graphics pars to defaults
 
 
-  if(any(is.complex(eigen(Drift)$val))){
-    complex <- TRUE
-  } else{
-    complex <- FALSE
+  # There are TWO independent reasons the drift matrix Drift is not the only real matrix that
+  # exponentiates to this Phi ("aliasing"): (1) COMPLEX eigenvalues, where each conjugate pair has
+  # its own branch/frequency ambiguity, and (2) REPEATED (diagonalizable) eigenvalues -- eigenvalues
+  # that coincide EXACTLY (not just eigenvalues that merely share a real part, i.e. a different
+  # oscillation frequency, which is safe) -- which allow an additional "mixing" freedom between the
+  # repeated eigen-directions. See HelpFile_Check_RepeatedEV.R for both mechanisms.
+  EVInfo <- if(q > 1) Check_RepeatedEV(Drift) else list(HasComplexEV = FALSE, HasRepeatedEV = FALSE)
+  complex <- EVInfo$HasComplexEV
+  repeatedEV <- EVInfo$HasRepeatedEV
+  multi <- complex || repeatedEV
+  # Which construction(s) illustrate the aliasing family, as a list of (N, use) specs -- one per
+  # illustrative alternative-A plot. When only ONE mechanism applies, both illustrative plots use
+  # that same mechanism (N = 1 and N = 2, as before). When Drift has BOTH complex eigenvalues and a
+  # SEPARATE repeated (diagonalizable) cluster, one plot illustrates each mechanism instead (both
+  # at N = 1), so both reasons are actually shown, not just named.
+  AliasSpecs <- if(complex && repeatedEV){
+    list(list(N = 1, use = "complex"), list(N = 1, use = "repeated"))
+  }else if(complex){
+    list(list(N = 1, use = "complex"), list(N = 2, use = "complex"))
+  }else{ # repeatedEV only
+    list(list(N = 1, use = "repeated"), list(N = 2, use = "repeated"))
+  }
+  if(multi){
+    Reasons <- c(if(complex) "complex eigenvalues", if(repeatedEV) "repeated (coinciding) eigenvalues")
+    PlotsTxt <- if(complex && repeatedEV) "One alternative drift matrix per reason is" else "Two such alternative drift matrices are"
+    cat("Note: Phi has ", paste(Reasons, collapse = " and "), ". Because of this, there are multiple drift matrices belonging to this Phi (though there is just one Phi corresponding to those drift matrices). ", PlotsTxt, " shown below (in addition to the original one), to illustrate this.\n", sep = "")
   }
 
 
@@ -462,7 +492,12 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
 
   #Add lines for max or min of Phi (if MaxMinPhi == TRUE)
   if(MaxMinPhi == FALSE){
-    phi_plot + ylim(min_y,max_y)
+    # Bug fix: this used to be 'phi_plot + ylim(min_y,max_y)' without assigning the result back to
+    # phi_plot, so the intended "always include the 0 reference line" y-axis was silently discarded
+    # and phi_plot kept ggplot's tight auto-range instead. That made the top-left panel's y-axis
+    # inconsistent with the other panels in the multi-plot figure (which DO get ylim(min_y,max_y)),
+    # and could visually hide how close/flat a line really is relative to 0.
+    phi_plot <- phi_plot + ylim(min_y,max_y)
   } else if(MaxMinPhi == TRUE){
     if(is.null(Phi)){
       Phi <- expm(Drift*DeltaT)
@@ -525,52 +560,48 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
 
 
 
-  if(complex){
+  if(multi){
 
     # Multiple solutions and add 3 plots (2 for 2 different solutions and one scatter plot)
-    Title_2_N <- "using an 'aliasing' matrix \n (i.e., another solution for A)"
     Title_1_N2 <- expression(Phi(Delta[t])~scatter~plot~'for'~multiples~of~Delta[t])
     Title_2_N2 <- expression(Note~that~'for'~multiples~of~Delta[t]~Phi(Delta[t])~is~unique)
     #Title_2_N2 <- expression(paste("Note that for multiples of ", Delta[t], "\n", Phi(Delta[t]), "is unique"))
 
     EigenDrift <- eigen(Drift)
-    V <- EigenDrift$vector
 
     PhiDeltaTsDF_L <- list(NULL)
+    Title_2_N_L <- list(NULL)
 
-    for(N in 1:2){ # Note: last plot is scatter plot
-      im <- complex(real = 0, imaginary = 1)
-      diagN <- matrix(0, ncol = q, nrow = q)
-      # Note: ordering eigenvalues is based on Mod(eigenvalues): so, if find one complex then next is its conjugate.
-      W_complex <- which(Im(EigenDrift$val) != 0)
-      NrComplexPairs <- length(W_complex)/2
-      tellerComplex = -1
-      for(i in 1:NrComplexPairs){
-        tellerComplex = tellerComplex + 2
-        index <- W_complex[tellerComplex]
-        diagN[index,index] <- 1
-        diagN[index+1,index+1] <- -diagN[index,index]
-        # Note if nr of complex pairs > 1: 'diagN' should always be x and -x within a conjugate pair, but over the complex pairs x does not have to be the same...
+    for(idx in 1:2){ # Note: last plot is scatter plot. AliasSpecs[[idx]] gives (N, use) for this panel.
+      spec <- AliasSpecs[[idx]]
+      Title_2_N_L[[idx]] <- if(spec$use == "complex"){
+        "using an 'aliasing' matrix \n (i.e., another solution for A)"
+      }else{ # spec$use == "repeated"
+        "using an 'aliasing' matrix \n (another A; repeated eigenvalue)"
       }
-      diagN <- N * diagN
-      A_N = Drift + (2 * base::pi * im / DeltaT) * V %*% diagN %*% solve(V)
-      #A_N
-      #print(A_N)
-      Drift_N <- Re(A_N)
+      RepeatedEVInfo_forPlot <- if(spec$use == "repeated") EVInfo else NULL
+      # Construct_Aliasing_Drift() builds a genuinely different real drift matrix that still
+      # exponentiates to the exact same Phi(DeltaT); see HelpFile_Check_RepeatedEV.R.
+      Drift_N <- Construct_Aliasing_Drift(Drift, DeltaT, N = spec$N, use = spec$use, EV = EigenDrift, RepeatedEVInfo = RepeatedEVInfo_forPlot)
       #
       PhiDeltaTsDF_N <- map(DeltaTs, function(x) {
         expm(Drift_N * x)
         }) %>%
         map(function(x) data.frame(Values = as.vector(t(x)))) %>%
         bind_rows %>%
-        bind_cols(WhichElements = rep(as.vector(WhichElements), length(DeltaTs))) %>%
+        # Bug fix: Values is built from as.vector(t(x)), i.e. row-major order; WhichElements must be
+        # transposed (as.vector(t(WhichElements))) the same way the original phi_plot data does
+        # above, otherwise -- for any WhichElements that is not symmetric -- the filter keeps the
+        # wrong matrix cells here, and the surviving rows get mislabeled/miscolored (they end up
+        # tagged with a *different* Phi_ij's label/color than the values actually plotted).
+        bind_cols(WhichElements = rep(as.vector(t(WhichElements)), length(DeltaTs))) %>%
         filter(WhichElements == 1) %>%
         bind_cols(DeltaTs = rep(DeltaTs, each = sum(WhichElements)),
                   Color = rep(as.character(Col), length(DeltaTs)),
                   LineType = rep(as.character(Lty), length(DeltaTs)),
                   Labels = rep(as.character(legendT), length(DeltaTs)))
 
-      PhiDeltaTsDF_L[[N]] <- PhiDeltaTsDF_N
+      PhiDeltaTsDF_L[[idx]] <- PhiDeltaTsDF_N
       #
     }
     # In case last plot is scatter plot
@@ -584,7 +615,8 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
     }) %>%
       map(function(x) data.frame(Values = as.vector(t(x)))) %>%
       bind_rows %>%
-      bind_cols(WhichElements = rep(as.vector(WhichElements), length(DeltaTs))) %>%
+      # Bug fix: same row-major/column-major mismatch as above, for the scatter (multiples-of-DeltaT) panel.
+      bind_cols(WhichElements = rep(as.vector(t(WhichElements)), length(DeltaTs))) %>%
       filter(WhichElements == 1) %>%
       bind_cols(DeltaTs = rep(DeltaTs, each = sum(WhichElements)),
                 Color = rep(as.character(Col), length(DeltaTs)),
@@ -600,8 +632,8 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
         ylab(Ylab) +
         xlab(Xlab) +
         #labs(title = as.expression(Title_1),
-        #     subtitle = Title_2_N) +
-        ggtitle(as.expression(Title_1), subtitle = Title_2_N) +
+        #     subtitle = Title_2_N_L[[i]]) +
+        ggtitle(as.expression(Title_1), subtitle = Title_2_N_L[[i]]) +
         theme_classic() +
         theme(plot.title = element_text(margin = margin(t = 20))) +
         ylim(min_y,max_y) +
@@ -646,15 +678,18 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
 
     final <- list(PhiPlot = phi_plot,
                   complex = complex,
+                  repeatedEV = repeatedEV,
+                  AliasReasons = sapply(AliasSpecs, function(s) s$use),
                   PhiPlot_aliasing_1 = Plot_1,
                   PhiPlot_aliasing_2 = Plot_2,
                   PhiPlot_scatter = Plot_3,
                   PhiPlot_all = Plot_complex)
     print(Plot_complex)
 
-  }else{ # if not complex, then only one plot
+  }else{ # if not multi, then only one plot
     final <- list(PhiPlot = phi_plot,
-                  complex = complex)
+                  complex = complex,
+                  repeatedEV = repeatedEV)
     print(phi_plot)
   }
 

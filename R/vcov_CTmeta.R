@@ -1,3 +1,4 @@
+#' @author Rebecca M. Kuiper
 #' @exportS3Method vcov CTmeta
 #' @export vcov.CTmeta
 #' @export

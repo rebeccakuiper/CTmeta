@@ -40,3 +40,6 @@ out_VAR <- VAR(data, p = 1)
 Gamma.fromVAR(out_VAR)
 
 }
+\author{
+Rebecca M. Kuiper
+}

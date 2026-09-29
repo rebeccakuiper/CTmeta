@@ -1,4 +1,5 @@
 #' @importFrom jtools md_table
+#' @author Rebecca M. Kuiper
 #' @exportS3Method summary CTmeta
 #' @export summary.CTmeta
 #' @export

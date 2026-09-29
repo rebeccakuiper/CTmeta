@@ -52,3 +52,6 @@ ChecksCTM(Drift, Gamma = Gamma)
 #ChecksCTM(out_CTM)
 
 }
+\author{
+Rebecca M. Kuiper
+}

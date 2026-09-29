@@ -17,4 +17,7 @@ An example of Drift: a 2x2 lagged effects matrix; hence, for q = 2 variables
 data(myDrift)
 
 }
+\author{
+Rebecca M. Kuiper
+}
 \keyword{datasets}

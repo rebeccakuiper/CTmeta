@@ -63,3 +63,6 @@ DeltaT <- 1
 Area(DeltaT, out_VAR)
 
 }
+\author{
+Rebecca M. Kuiper
+}

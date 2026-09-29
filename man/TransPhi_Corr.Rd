@@ -65,6 +65,7 @@ TransPhi_Corr(DeltaTStar, DeltaT, N, corr_lagged = corr_lagged)
 
 
 # Example with full (lagged) correlation matrix corr_YXYX
+# 2 waves and 2 variables
 corr_YXYX <- matrix(c(1.00, 0.40, 0.63, 0.34,
 0.40, 1.00, 0.31, 0.63,
 0.63, 0.31, 1.00, 0.41,
@@ -135,4 +136,7 @@ corr_lagged <- matrix(c(
 DeltaT_2 <- c(24, 12)
 TransPhi_Corr(DeltaTStar, DeltaT = DeltaT_2, N, waves = waves, corr_lagged = corr_lagged)
 
+}
+\author{
+Rebecca M. Kuiper
 }

@@ -14,6 +14,7 @@
 #' @param alpha Optional. The alpha level in determining the (1-alpha)*100\% CI. By default, alpha = 0.05; resulting in a 95\% CI
 #'
 #' @return This function returns the vectorized transformed (standardized) lagged effects and - if N is part of input - their covariance matrix and the corresponding elliptical/multivariate 95\% CI. If both Sigma and Gamma are not part of the input, only the transformed Phi is calculated.
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @export
 #' @examples
@@ -167,17 +168,31 @@ if(ratioDeltaT != 1){
     V <- eigenPhi$vectors
     D <- diag(eigenPhi$values)
     Phi_DeltaT <- V %*% D^ratioDeltaT %*% solve(V)
+    EigValsPhi <- eigenPhi$values
   } else{
+    # q = 1: Phi is its own (only) eigenvalue -- there is no eigen() to call, but a negative
+    # scalar Phi raised to a non-integer ratioDeltaT is complex in R too (e.g. (-0.5)^2.3), so the
+    # complex-eigenvalue check just below still applies and needs a value to check; EigValsPhi
+    # covers both branches uniformly. (Note: eigenPhi itself is intentionally left undefined here,
+    # since referencing eigenPhi$values below regardless of q -- as this block used to do -- is
+    # exactly what crashed with "object 'eigenPhi' not found" for every q = 1 call.)
     Phi_DeltaT <- Phi^ratioDeltaT
+    EigValsPhi <- Phi
   }
-  if(any(is.complex(eigenPhi$values))){
-    if(DeltaTStar%%DeltaT == 0){
+  if(any(is.complex(EigValsPhi))){
+    # DeltaTStar%%DeltaT == 0 means the ratio IS an integer (the safe, unique case).
+    if(DeltaTStar%%DeltaT != 0){
       warning <- "There is at least one pair of complex eigenvalues and the ratio of DeltaTs (i.e., DeltaT*/DeltaT) is not an integer, so the solution for Phi(DeltaT*) is NOT unique."
       Warning <- 1
     }else{
       warning <- "There is at least one pair of complex eigenvalues, but the ratio of DeltaTs (i.e., DeltaT*/DeltaT) is an integer, so the solution for Phi(DeltaT*) is unique."
     }
-    if(all(Im(Phi_DeltaT) == 0)){
+    # Note (in the next code): The exact '== 0' check almost always
+    # fails and a genuinely real Phi_DeltaT is left as a complex-typed object -- which later crashes
+    # (e.g. "invalid 'type' (complex) of argument") the first time it hits a real-only function like
+    # apply(..., min/max). Using a small numerical tolerance instead correctly strips that noise while
+    # still leaving a genuinely (non-negligibly) complex Phi_DeltaT complex, as intended.
+    if(all(abs(Im(Phi_DeltaT)) < 1e-8)){
       Phi_DeltaT <- Re(Phi_DeltaT)
     }
   }
@@ -188,27 +203,37 @@ if(ratioDeltaT != 1){
 
 if(!(is.null(SigmaVAR) & is.null(Gamma))){
 
+  # Note: sqrt(diag(diag(X))) is NOT used below -- for a 1x1 X, diag(x) with a single non-integer
+  # x is R's "create an x-by-x identity matrix" shorthand (see ?diag), not "a 1x1 matrix containing
+  # x". diag(sqrt(diag(X)), nrow = nrow(X)) is the dimension-safe equivalent, matching the old
+  # formula exactly for q > 1 (where Gamma/SigmaVAR_DeltaT are always proper matrices). In the
+  # q = 1 branch below, Gamma may additionally be a bare scalar rather than a matrix at all
+  # (Check_Gamma() allows this), so that branch wraps with as.matrix(.) first (see Calc CovMx
+  # stand Phi.r for the equivalent q = 1 handling in StandPhi()).
   if(q > 1){
     SigmaVAR_DeltaT <- Gamma - Phi_DeltaT %*% Gamma %*% t(Phi_DeltaT)
     #
-    Sxy <- sqrt(diag(diag(Gamma)))
+    Sxy <- diag(sqrt(diag(Gamma)), nrow = nrow(Gamma))
     Gamma_s <- solve(Sxy) %*% Gamma %*% solve(Sxy)
     Phi_DeltaT_s <- solve(Sxy) %*% Phi_DeltaT %*% Sxy
     SigmaVAR_DeltaT_s <- solve(Sxy) %*% SigmaVAR_DeltaT %*% solve(Sxy)
     #
-    S <- sqrt(diag(diag(SigmaVAR_DeltaT)))
+    S <- diag(sqrt(diag(SigmaVAR_DeltaT)), nrow = nrow(SigmaVAR_DeltaT))
     ResidCorrMx <- solve(S) %*% SigmaVAR_DeltaT %*% solve(S)
     #
     vecPhi <- as.vector(t(Phi_DeltaT_s))
   }else{
     SigmaVAR_DeltaT <- Gamma - Phi_DeltaT * Gamma * t(Phi_DeltaT)
     #
-    Sxy <- sqrt(diag(diag(Gamma)))
+    # Gamma (and hence SigmaVAR_DeltaT, built from it via elementwise * above) may be a bare
+    # scalar here, not a matrix at all -- Check_Gamma() explicitly allows that when q = 1.
+    # as.matrix(.) first makes diag(sqrt(diag(.)), nrow = nrow(.)) safe in that case too.
+    Sxy <- diag(sqrt(diag(as.matrix(Gamma))), nrow = nrow(as.matrix(Gamma)))
     Gamma_s <- solve(Sxy) * Gamma * solve(Sxy)
     Phi_DeltaT_s <- solve(Sxy) * Phi_DeltaT * Sxy
     SigmaVAR_DeltaT_s <- solve(Sxy) * SigmaVAR_DeltaT * solve(Sxy)
     #
-    S <- sqrt(diag(diag(SigmaVAR_DeltaT)))
+    S <- diag(sqrt(diag(as.matrix(SigmaVAR_DeltaT))), nrow = nrow(as.matrix(SigmaVAR_DeltaT)))
     ResidCorrMx <- solve(S) * SigmaVAR_DeltaT * solve(S)
     #
     vecPhi <- Phi_DeltaT_s
@@ -219,46 +244,30 @@ if(!(is.null(SigmaVAR) & is.null(Gamma))){
 
     CovMx = kronecker(SigmaVAR_DeltaT_s, solve(Gamma_s)) / (N-q)
 
-    # Determine points on 95% LL contour
+    # Determine the elliptical/multivariate (1-alpha)*100% CI for each element of vecPhi. This is
+    # the EXACT projection of the confidence ellipsoid {x : (x-mu)'CovMx^-1(x-mu) <= Chi2} onto each
+    # coordinate, mu_k +/- sqrt(Chi2 * CovMx_kk); see the identical fix (and its rationale) in
+    # StandPhi() / Calc CovMx stand Phi.r for the full explanation of why this replaces the old
+    # eigen(CovMx)-based vertex construction (under-coverage + numerical instability under
+    # (near-)degenerate eigenvalues of the Kronecker-structured CovMx).
     mu_Phi <- vecPhi
     CovMx_Phi <- CovMx
-    eigenCovMx <- eigen(CovMx_Phi)
-    lambda <- eigenCovMx$val
-    if(any(lambda < 0)){
+    Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
+    CovMx_diag <- diag(CovMx_Phi)
+    if(any(CovMx_diag < 0)){
       if(warning == "No warnings (since there are no complex eigenvalues)"){
         warning <- NULL
       }
       warning <- c(warning,
-                   paste("Some of the eigenvalues of the covariance matrix of Phi are negative.",
+                   paste("Some of the diagonal entries of the covariance matrix of Phi are negative (a numerical artifact of a near-singular covariance matrix).",
                          "The corresponding confidence interval(s), in $multiCI_vecStandPhi_DeltaTStar, are NA.")
       )
-      which_lambda <- which(eigenCovMx$val < 0)
-      lambda[which_lambda] <- 0
+      which_neg <- which(CovMx_diag < 0)
+      CovMx_diag[which_neg] <- NA
     }
-    E <- eigenCovMx$vec
-    #df1F <- q*q*qf(p=alpha, df1=q*q, df2=(N-q*q), lower.tail=FALSE)
-    Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE) # for large N, df1F goes to Chi2
-    LB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-    UB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-    LL <- matrix(NA, nrow=q*q, ncol=2)
-    teller = 0
-    for(row in 1:q){
-      for(column in 1:q){
-        teller = teller + 1
-        #LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-        #UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-        LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-        UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-        LL[teller,1] <- t(LB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (LB_vecPhi[teller,]-mu_Phi)
-        LL[teller,2] <- t(UB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (UB_vecPhi[teller,]-mu_Phi)
-      }
-    }
-    minPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, min)
-    maxPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, max)
-    if(any(lambda <= 0)){
-      minPhi[which_lambda] <- NA
-      maxPhi[which_lambda] <- NA
-    }
+    halfwidth <- sqrt(Chi2 * CovMx_diag)
+    minPhi <- mu_Phi - halfwidth
+    maxPhi <- mu_Phi + halfwidth
     multiCI <- rbind(minPhi, maxPhi)
     rownames(multiCI) <- c("LB", "UB")
     sub = NULL

@@ -6,6 +6,7 @@
 #'
 #' @usage data(myGamma)
 #'
+#' @author Rebecca M. Kuiper
 #' @examples
 #' data(myGamma)
 #'

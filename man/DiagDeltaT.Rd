@@ -100,3 +100,6 @@ SigmaVARPlot(DeltaT, Phi_2, SigmaVAR_2)
 SigmaVARPlot(DeltaT, Phi_2, SigmaVAR_2, Min = 0, Max = 1)
 
 }
+\author{
+Rebecca M. Kuiper
+}

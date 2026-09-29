@@ -56,3 +56,6 @@ out_VAR <- VAR(data, p = 1)
 CTMparam(DeltaT, out_VAR)
 
 }
+\author{
+Rebecca M. Kuiper
+}

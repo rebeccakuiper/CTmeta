@@ -17,4 +17,7 @@ An example of SigmaVAR: a stacked matrix of residual covariance matrices; for q 
 data(mySigmaVAR)
 
 }
+\author{
+Rebecca M. Kuiper
+}
 \keyword{datasets}

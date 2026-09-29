@@ -1,3 +1,4 @@
+#' @author Rebecca M. Kuiper
 #' @exportS3Method coef CTmeta
 #' @export coef.CTmeta
 #' @export

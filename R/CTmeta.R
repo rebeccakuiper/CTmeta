@@ -13,11 +13,12 @@
 #' @param Mod Optional. An S x m matrix of m moderators to be included in the analysis when Moderators == 1. By default, Mod = NULL.
 #' @param FEorRE Optional. Indicator (1/2) whether continuous-time meta-analysis should use a fixed-effects model (1) or random-effects model (2). By default, FEorRE = 1.
 #' @param BetweenLevel Optional. Needed in case of a 2-level multilevel meta-analysis. BetweenLevel should be an S-vector or S x 1 matrix (namely one value for each study). It will only be used, if FEorRE == 2 (i.e., in a random-effects model). Then, one can add a between-level to the random part (e.g., sample number if multiple studies use the sample such that there is dependency between those studies). Note that the within level is Study number. By default, BetweenLevel = NULL.
-#' @param Label Optional. If one creates, for example, a funnel or forest plot the labeling used in the rma.mv function is used. Label should be an q*q*S-vector (namely one value for each of the elements in a study-specific Phi (of size q x q) and for each study). It will only be used, in case the multivariate approach can be used (in case of the univariate approach, it will always use the labeling Study 1 to Study S). By default, Label = NULL; then it will use the labeling Study 1 Phi11, Study Phi 12, ..., Study 1 Phi qq, ... Study S Phi11, ..., Study S Phiqq.
+#' @param Label Optional. If one creates, for example, a funnel or forest plot the labeling used in the rma.mv function is used. Label should be an q*q*S-vector (namely one value for each of the elements in a study-specific Phi (of size q x q) and for each study). It will only be used, in case the multivariate approach can be used (in case of the univariate approach, it will always use the labeling Study 1 to Study S). By default, Label = NULL; then it will use the labeling Study 1 Phi11, Study Phi12, ..., Study 1 Phiqq, ... Study S Phi11, ..., Study S Phiqq.
 #' @param alpha Optional. The alpha level in determining the (1-alpha)*100\% confidence interval (CI). By default, alpha = 0.05; resulting in a 95\% CI.
 #' @param PrintPlot Optional. Indicator (TRUE/FALSE or 1/0) for rendering a Phi-plot (TRUE or 1) or not (FALSE or 0). By default, PrintPlot = FALSE.
 #'
 #' @return The output comprises, among others, the overall vectorized transformed standardized lagged effects, their covariance matrix, and the corresponding elliptical/multivariate 95\% CI.
+#' @author Rebecca M. Kuiper
 #' @importFrom fastDummies dummy_cols
 #' @importFrom metafor rma.mv
 #' @importFrom metafor rma.uni
@@ -229,13 +230,15 @@
 #' Mod <- matrix(c(64,65,47)) # 1 moderator
 #' #q <- dim(Phi)[2]; Mod <- matrix(cbind(c(64,65,47), c(78,89,34)), ncol = q); colnames(Mod) <- c("Mod1", "Mod2") # two moderators, in each column 1
 #' CTma <- CTmeta(N, DeltaT, DeltaTStar, Phi, SigmaVAR, Moderators = 1, Mod = Mod) # fixed effects model
-#' #CTma <- CTmeta(N, DeltaT, DeltaTStar, Phi, SigmaVAR, Moderators = 1, Mod = Mod, FEorRE = 2); CTma$tau2 # random effects model
+#' #CTma <- CTmeta(N, DeltaT, DeltaTStar, Phi, SigmaVAR, Moderators = 1, Mod = Mod, FEorRE = 2) # random effects model
 #' summary(CTma)
+#' CTma$tau2
 #'
 #' # Two-level RE meta-analysis example
 #' Mod <- matrix(c(64,65,47)) # 1 moderator
 #' BetweenLevel <- c(1, 1, 2) # Assuming the first two studies used the same sample/dataset
 #' CTmeta(N, DeltaT, DeltaTStar, Phi, SigmaVAR, Moderators = 1, Mod = Mod, FEorRE = 2, BetweenLevel = BetweenLevel) # Two-level RE meta-analysis example
+#' CTma$sigma2
 #'
 #'
 #' ## funnel and forest plots ##
@@ -418,7 +421,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
       N <- matrix(N, nrow = S, ncol = 1)
     }
     if(dim(N)[1] != 1 & dim(N)[2] != 1){
-      ErrorMessage <- (paste0("The argument N should be a S x 1 matrix or an S-vector. Currently, it is of size ", dim(N)))
+      ErrorMessage <- (paste0("The argument N should be a S x 1 matrix or an S-vector, with S = ", S, ". Currently, it is of size ", dim(N)[1], " x ", dim(N)[2], "."))
       return(ErrorMessage)
       stop(ErrorMessage)
     }
@@ -428,26 +431,26 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
       DeltaT <- matrix(DeltaT, nrow = S, ncol = 1)
     }
     if(dim(DeltaT)[1] != 1 & dim(DeltaT)[2] != 1){
-      ErrorMessage <- (paste0("The argument DeltaT should be a S x 1 matrix or an S-vector. Currently, it is of size ", dim(DeltaT)))
+      ErrorMessage <- (paste0("The argument DeltaT should be a S x 1 matrix or an S-vector, with S = ", S, ". Currently, it is of size ", dim(DeltaT)[1], " x ", dim(DeltaT)[2], "."))
       return(ErrorMessage)
       stop(ErrorMessage)
     }
   }
   #
   if(length(dim(N)) > 3){
-    ErrorMessage <- (paste0("The argument N should be a S x 1 matrix or an S-vector. Currently, it is of size ", dim(N)))
+    ErrorMessage <- cat(cat(paste0("The argument N should be a S x 1 matrix or an S-vector, with S = ", S, ". Currently, it is of size ")), dim(N))
     return(ErrorMessage)
     stop(ErrorMessage)
   }
   if(length(dim(DeltaT)) > 3){
-    ErrorMessage <- (paste0("The argument DeltaT should be a S x 1 matrix or an S-vector. Currently, it is of size ", dim(DeltaT)))
+    ErrorMessage <- cat(cat(paste0("The argument N should be a S x 1 matrix or an S-vector, with S = ", S, ". Currently, it is of size ")), dim(DeltaT))
     return(ErrorMessage)
     stop(ErrorMessage)
   }
 
   # Check DeltaTStar
   if(length(DeltaTStar) != 1){
-    ErrorMessage <- (paste0("The argument DeltaTStar should be a scalar, that is, one number, that is, a vector with one element. If you want to inspect multiple DeltaTStar values, you should do the analysis for each value seperately. Notably, currently, DeltaTStar = ", DeltaTStar))
+    ErrorMessage <- cat(cat(paste0("The argument DeltaTStar should be a scalar, that is, one number, that is, a vector with one element. If you want to inspect multiple DeltaTStar values, you should do the analysis for each value seperately. Notably, currently, DeltaTStar = ")), DeltaTStar)
     return(ErrorMessage)
     stop(ErrorMessage)
   }
@@ -455,13 +458,13 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
   # Check other arguments
   #
   if(length(alpha) != 1){
-    ErrorMessage <- (paste0("The argument alpha should be a scalar, that is, one number, that is, a vector with one element. Currently, alpha = ", alpha))
+    ErrorMessage <- cat(cat(paste0("The argument alpha should be a scalar, that is, one number, that is, a vector with one element. Currently, alpha = ")), alpha)
     return(ErrorMessage)
     stop(ErrorMessage)
   }
   #
   if(!is.logical(Moderators) & Moderators != FALSE & Moderators != TRUE){
-    ErrorMessage <- (paste0("The argument Moderators should be logical, that is, have the value T(RUE) or F(ALSE); or 1 or 0; not ", Moderators))
+    ErrorMessage <- cat(cat(paste0("The argument Moderators should be logical, that is, have the value T(RUE) or F(ALSE); or 1 or 0; not ")), Moderators)
     return(ErrorMessage)
     stop(ErrorMessage)
   }
@@ -475,7 +478,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
   }
   #
   if(FEorRE != 1 & FEorRE != 2){
-    ErrorMessage <- (paste0("The argument FEorRE should be 1 or 2; not ", FEorRE))
+    ErrorMessage <- cat(cat(paste0("The argument FEorRE should be 1 or 2; not ")), FEorRE)
     return(ErrorMessage)
     stop(ErrorMessage)
   }
@@ -503,7 +506,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
   }
   #
   if(!is.logical(PrintPlot) & PrintPlot != FALSE & PrintPlot != TRUE){
-    ErrorMessage <- (paste0("The argument 'PrintPlot' should be T(RUE) or F(ALSE); or 1 or 0; not ", PrintPlot))
+    ErrorMessage <- cat(cat(paste0("The argument 'PrintPlot' should be T(RUE) or F(ALSE); or 1 or 0; not ")), PrintPlot)
     return(ErrorMessage)
     stop(ErrorMessage)
   }
@@ -711,6 +714,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
       #
       StudiesComplexEV <- NULL
       StudiesNegEV <- NULL
+      StudiesRepeatedEV <- NULL
       #
       StudiesCovMxNotPosDef <- NULL
       #
@@ -719,30 +723,57 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
       CovMxPhi <- array(data=NA, dim=c(q*q,q*q,S))
       #Warning <- array(data=NA, dim=c(S))
       #
-      # Studies where Phi has complex eigenvalues or at least one negative eigenvalue
+      # Studies where Phi has complex eigenvalues, repeated eigenvalues, or at least one negative eigenvalue
       messageTrans <- "All eigenvalues are positive and real. Hence, the Phi's are transformed to Phi(DeltaT*) to account for the time-interval dependency and standardized (to make comparison of effects meaningful)."
       for(s in 1:S){
         EV <- eigen(Phi[,,s])$values
         if(any(is.complex(EV))){ StudiesComplexEV <- c(StudiesComplexEV, s) }
         if(any(Re(EV) < 0)){ StudiesNegEV <- c(StudiesNegEV, s) }
+        # Repeated (diagonalizable) eigenvalues are a SEPARATE reason the drift matrix belonging to
+        # this study's Phi is not unique -- see HelpFile_Check_RepeatedEV.R. This is about
+        # eigenvalues that coincide EXACTLY (same real part AND same imaginary part); merely
+        # sharing a real part (i.e., a different oscillation frequency) does NOT create this extra
+        # ambiguity, so it is not flagged here.
+        if(Check_RepeatedEV(Phi[,,s])$HasRepeatedEV){ StudiesRepeatedEV <- c(StudiesRepeatedEV, s) }
       }
-      # If ratioDeltaT is integer then also complex or neg eigenvalues work...
+      # If ratioDeltaT is integer then also complex, repeated, or neg eigenvalues work...
       ratioDeltaT <- DeltaTStar / DeltaT
-      # If the studies for which the EV are neg or complex have integer ratioDeltaT then it is fine, otherwise it is not
-      if(!is.null(StudiesComplexEV) | !is.null(StudiesNegEV)){
-        messageTrans <- "Some studies have eigenvalues of Phi that are negative and/or real, but for those studies the ratio DeltaT*/DeltaT is integer. Therefore, the Phi's are transformed to Phi(DeltaT*) to account for the time-interval dependency."
+      # If the studies for which the EV are neg, complex, or repeated have integer ratioDeltaT then it is fine, otherwise it is not
+      if(!is.null(StudiesComplexEV) | !is.null(StudiesNegEV) | !is.null(StudiesRepeatedEV)){
+        messageTrans <- "Some studies have eigenvalues of Phi that are complex, negative, and/or repeated, but for those studies the ratio DeltaT*/DeltaT is integer. Therefore, the Phi's are transformed to Phi(DeltaT*) to account for the time-interval dependency."
+        # Note for next code: An INTEGER DeltaT*/DeltaT ratio is
+        # the SAFE case (Phi^ratio via repeated real matrix multiplication is unambiguous, even with
+        # complex/negative/repeated eigenvalues). A NON-integer ratio is the case that is genuinely
+        # ambiguous, since Phi(DeltaT*) then has to be computed via eigen-decomposition
+        # (V %*% D^ratio %*% solve(V)), and raising a possibly-complex D to a non-integer power picks
+        # one arbitrary branch among infinitely many mathematically valid ones -- and, independently,
+        # a REPEATED (diagonalizable) eigenvalue means there are multiple valid drift matrices
+        # belonging to this Phi to begin with (though there remains just one Phi corresponding to
+        # those drift matrices), which likewise give different Phi(DeltaT*) for a non-integer ratio
+        # (numerically confirmed: see the project notes). So Trans <- 0 (dummy fallback) should
+        # trigger on a NON-integer ratio, not an integer one -- the '== 0' below were '!= 0' checks
+        # in disguise.
         #if(any(!is.integer(ratioDeltaT[StudiesComplexEV]))){ # NB ik moet checken of als ik deel door hoogste geheel getal er dan geen rest waarde is!!
-        if( any( (ratioDeltaT[StudiesComplexEV] %% 1) == 0 ) ){
+        Reasons <- NULL
+        if( any( (ratioDeltaT[StudiesComplexEV] %% 1) != 0 ) ){
           Trans <- 0
-          messageTrans <- "There is at least one study for which the eigenvalues of Phi are complex and for which the ratio DeltaT*/DeltaT is not integer. Therefore, dummy variables are used to account for the time-interval dependency."
+          Reasons <- c(Reasons, "complex")
         }
-        if( any( (ratioDeltaT[StudiesNegEV] %% 1) == 0 ) ){
+        if( any( (ratioDeltaT[StudiesNegEV] %% 1) != 0 ) ){
           Trans <- 0
-          messageTrans <- "There is at least one study for which the eigenvalues of Phi are negative and for which the ratio DeltaT*/DeltaT is not integer. Therefore, dummy variables are used to account for the time-interval dependency."
+          Reasons <- c(Reasons, "negative")
         }
-        if( any( (ratioDeltaT[StudiesComplexEV] %% 1) == 0 ) & any( (ratioDeltaT[StudiesNegEV] %% 1) == 0 ) ){
+        if( any( (ratioDeltaT[StudiesRepeatedEV] %% 1) != 0 ) ){
           Trans <- 0
-          messageTrans <- "There is at least one study for which the eigenvalues of Phi are complex and/or negative and for which the ratio DeltaT*/DeltaT is not integer. Therefore, dummy variables are used to account for the time-interval dependency."
+          Reasons <- c(Reasons, "repeated")
+        }
+        if(!is.null(Reasons)){
+          ReasonsTxt <- if(length(Reasons) == 1){
+            Reasons
+          }else{
+            paste(paste(Reasons[-length(Reasons)], collapse = ", "), "and/or", Reasons[length(Reasons)])
+          }
+          messageTrans <- paste0("There is at least one study for which the eigenvalues of Phi are ", ReasonsTxt, " and for which the ratio DeltaT*/DeltaT is not integer. Therefore, dummy variables are used to account for the time-interval dependency.")
         }
       }
       #
@@ -801,7 +832,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
           D <- D[,-1]
         }
         D. <- as.matrix(D)
-        D. <- D.[,order(unique(TI))]
+        #D. <- D.[,order(unique(TI))] # not needed - actually masses up order
         if(G > 1){
           colnames(D.) <- unique(TI)[order(unique(TI))]
         }
@@ -814,6 +845,8 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
         if(Moderators == 1){
           Mod. <- Mod
         }
+        # Study is here a plain 1:S grouping variable
+        Study <- matrix(1:S, ncol = 1)
       }else{ # if multivar, then we need to add an overallPhi variable and 'copy' the moderators and grouping variables
         sub = NULL
         for(i in 1:q){
@@ -822,6 +855,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
         overallPhi <- rep(sub, S)
         #
         Label_S <- paste0("Study ", rep(1:S, each = q*q))
+        # TO DO zou dit dan evt iig als q > 1 Label moeten worden als Label niet Null?? TO DO
         Label_S
         Label_Phi <- paste0(Label_S, " Phi", overallPhi)
         #
@@ -881,6 +915,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
             }
           }
           tau2_metaan_MV <- metaan$tau2
+          sigma2_metaan_MV <- metaan$sigma2
         }else{# FE
           if(Moderators == 1){ # Moderators
             metaan <- rma.mv(yi=vecVecStandPhi, V=CovMx, mods = ~ overallPhi - 1 + overallPhi:Mod.,
@@ -895,50 +930,26 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
         Phi_metaan_MV <- coef(metaan)[1:q^2]
         CovMxPhi_metaan <- metaan$vb[1:q^2,1:q^2]
         # elliptical 95%CI
-        # Determine points on 95% LL contour - Has to be done per unique time interval
-        #minPhi <- matrix(NA, length(unique(TI)), q^2)
-        #maxPhi <- matrix(NA, length(unique(TI)), q^2)
-        #tellerCovMx <- 1
-        #for(i in 1:length(unique(TI))){
+        # Determine the elliptical/multivariate (1-alpha)*100% CI for each element of the overall
+        # Phi. This is the EXACT projection of the confidence ellipsoid {x : (x-mu)'CovMx^-1(x-mu)
+        # <= Chi2} onto each coordinate, mu_k +/- sqrt(Chi2 * CovMx_kk); see the identical fix (and
+        # its rationale -- under-coverage and numerical instability of the old eigen(CovMx)-based
+        # vertex construction, especially for a Kronecker-structured CovMx) in StandPhi() / Calc
+        # CovMx stand Phi.r.
           vecPhi_metaan <- Phi_metaan_MV #[i,]
           CovMx_metaan <- CovMxPhi_metaan #[i,,]
-          #tellerCovMx <- tellerCovMx + 4
-          eigenCovMx <- eigen(CovMx_metaan)
-          lambda <- eigenCovMx$val
-          if(any(lambda < 0)){
-            message("Some of the eigenvalues of the covariance matrix of the overall Phi are negative. \n",
+          Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
+          CovMx_diag <- diag(CovMx_metaan)
+          if(any(CovMx_diag < 0)){
+            message("Some of the diagonal entries of the covariance matrix of the overall Phi are negative (a numerical artifact of a near-singular covariance matrix). \n",
                     "The corresponding confidence interval(s), in $LB_elliptical_CI and $UB_elliptical_CI, are NA."
             )
-            which_lambda <- which(eigenCovMx$val < 0)
-            lambda[which_lambda] <- 0
+            which_neg <- which(CovMx_diag < 0)
+            CovMx_diag[which_neg] <- NA
           }
-          E <- eigenCovMx$vec
-          Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
-          LB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-          UB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-          LL <- matrix(NA, nrow=q*q, ncol=2)
-          teller <- 0
-          for(row in 1:q){
-            for(column in 1:q){
-              teller <- teller + 1
-              LB_vecPhi[teller,] <- vecPhi_metaan - sqrt(Chi2 * lambda[teller]) * E[,teller]
-              UB_vecPhi[teller,] <- vecPhi_metaan + sqrt(Chi2 * lambda[teller]) * E[,teller]
-              LL[teller,1] <- t(LB_vecPhi[teller,]-vecPhi_metaan) %*% solve(CovMx_metaan) %*% (LB_vecPhi[teller,]-vecPhi_metaan)
-              LL[teller,2] <- t(UB_vecPhi[teller,]-vecPhi_metaan) %*% solve(CovMx_metaan) %*% (UB_vecPhi[teller,]-vecPhi_metaan)
-              Phi_LB_t <- matrix(LB_vecPhi[teller,], ncol=q, nrow=q)
-              Phi_UB_t <- matrix(UB_vecPhi[teller,], ncol=q, nrow=q)
-            }
-          }
-          #
-          # Note that UB can be smaller than LB and LB larger than UB!
-          #minPhi_Trans[i,] <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, min)
-          #maxPhi_Trans[i,] <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, max)
-          minPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, min)
-          maxPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, max)
-          if(any(lambda <= 0)){
-            minPhi[which_lambda] <- NA
-            maxPhi[which_lambda] <- NA
-          }
+          halfwidth <- sqrt(Chi2 * CovMx_diag)
+          minPhi <- vecPhi_metaan - halfwidth
+          maxPhi <- vecPhi_metaan + halfwidth
           multiCI <- rbind(minPhi, maxPhi)
           rownames(multiCI) <- c("LB", "UB")
           sub = NULL
@@ -981,7 +992,6 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
                 # TO DO
               }
             }
-            tau2_metaan_MV <- metaan$tau2
           } else{ # G = 1, no use for dummies (only one group)
             if(Moderators == 1){ # Moderators
               if(is.null(BetweenLevel)){
@@ -1009,6 +1019,8 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
               }
             }
           }
+          tau2_metaan_MV <- metaan$tau2
+          sigma2_metaan_MV <- metaan$sigma2
         }else{# FE
           if(G > 1){
             if(Moderators == 1){ # Moderators
@@ -1048,39 +1060,22 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
           vecPhi_metaan <- Phi_metaan_MV[i,]
           CovMx_metaan <- CovMxPhi_metaan[tellerCovMx:(tellerCovMx+3),tellerCovMx:(tellerCovMx+3)]
           tellerCovMx <- tellerCovMx + 4
-          eigenCovMx <- eigen(CovMx_metaan)
-          lambda <- eigenCovMx$val
-          if(any(lambda < 0)){
-            #message("Some of the eigenvalues of the covariance matrix of the overall Phi are negative. \n",
+          # Elliptical/multivariate (1-alpha)*100% CI: exact projection of the confidence ellipsoid
+          # onto each coordinate, mu_k +/- sqrt(Chi2 * CovMx_kk); see StandPhi() / Calc CovMx stand
+          # Phi.r for the fix's full rationale (replaces the old eigen(CovMx)-based vertex construction).
+          Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
+          CovMx_diag <- diag(CovMx_metaan)
+          if(any(CovMx_diag < 0)){
+            #message("Some of the diagonal entries of the covariance matrix of the overall Phi are negative (a numerical artifact of a near-singular covariance matrix). \n",
             #        "The corresponding confidence interval(s), in $LB_elliptical_CI and $UB_elliptical_CI, are NA."
             #)
-            which_lambda <- which(eigenCovMx$val < 0)
-            lambda[which_lambda] <- 0
+            which_neg <- which(CovMx_diag < 0)
+            CovMx_diag[which_neg] <- NA
           }
-          E <- eigenCovMx$vec
-          Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
-          LB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-          UB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-          LL <- matrix(NA, nrow=q*q, ncol=2)
-          teller <- 0
-          for(row in 1:q){
-            for(column in 1:q){
-              teller <- teller + 1
-              LB_vecPhi[teller,] <- vecPhi_metaan - sqrt(Chi2 * lambda[teller]) * E[,teller]
-              UB_vecPhi[teller,] <- vecPhi_metaan + sqrt(Chi2 * lambda[teller]) * E[,teller]
-              LL[teller,1] <- t(LB_vecPhi[teller,]-vecPhi_metaan) %*% solve(CovMx_metaan) %*% (LB_vecPhi[teller,]-vecPhi_metaan)
-              LL[teller,2] <- t(UB_vecPhi[teller,]-vecPhi_metaan) %*% solve(CovMx_metaan) %*% (UB_vecPhi[teller,]-vecPhi_metaan)
-              Phi_LB_t <- matrix(LB_vecPhi[teller,], ncol=q, nrow=q)
-              Phi_UB_t <- matrix(UB_vecPhi[teller,], ncol=q, nrow=q)
-            }
-          }
+          halfwidth <- sqrt(Chi2 * CovMx_diag) # NA propagates automatically for any negative entry above
           # Note that UB can be smaller than LB and LB larger than UB!
-          minPhi[i,] <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, min)
-          maxPhi[i,] <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, max)
-          if(any(lambda <= 0)){
-            minPhi[i,which_lambda] <- NA
-            maxPhi[i,which_lambda] <- NA
-          }
+          minPhi[i,] <- vecPhi_metaan - halfwidth
+          maxPhi[i,] <- vecPhi_metaan + halfwidth
         }
         vecPhi <- Phi_metaan_MV
       #
@@ -1091,6 +1086,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
         minPhi <- array(data=NA, dim=c(q,q))
         maxPhi <- array(data=NA, dim=c(q,q))
         tau2_metaan <- array(data=NA, dim=c(q,q))
+        sigma2_metaan <- array(data=NA, dim=c(q,q))
         QEp_metaan <- array(data=NA, dim=c(q,q))
         QMp_metaan <- array(data=NA, dim=c(q,q))
         summaryMetaAnalysis_jk <- list()
@@ -1116,6 +1112,19 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
               }
             }
             tau2_metaan[j,k] <- metaan$tau2
+            L_sigma2 <- length(metaan$sigma2)
+            if (L_sigma2 > 0) {
+              if (length(dim(sigma2_metaan)) < 3) { # The, an additional dimension needs to be added, as done next.
+                sigma2_metaan <- array(NA_real_, dim = c(q, q, L_sigma2)) # Now, we know the size, so this dimension size can be added.
+                # Notably, in the next run, the size will already be ok; this will only be invoked in the first run of the loop.
+                if (!is.null(metaan$s.names)) dimnames(sigma2_metaan)[[3]] <- metaan$s.names
+              }
+              if (L_sigma2 == dim(sigma2_metaan)[3]) {
+                sigma2_metaan[j, k, ] <- metaan$sigma2
+              } # else: a different number of components than earlier elements reported (shouldn't
+                #       happen with a fixed random-effects structure) -- leave NA here rather than
+                #       mis-align values across a resize.
+            }
           }else{# FE
             if(Moderators == 1){ # Moderators
               metaan <- rma.uni(yi=Phi_jk, vi=var, mods = Mod., method = "FE")
@@ -1144,6 +1153,7 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
         maxPhi <- array(data=NA, dim=c(q,q,G))
         dimnames(minPhi)[3] <- dimnames(maxPhi)[3] <- list(paste0("DeltaT=",unique(TI)[order(unique(TI))]))
         tau2_metaan_dum <- array(data=NA, dim=c(q,q,G))
+        sigma2_metaan_dum <- array(data=NA, dim=c(q,q,G))
         QEp_metaan <- array(data=NA, dim=c(q,q))
         QMp_metaan <- array(data=NA, dim=c(q,q))
         summaryMetaAnalysis_jk <- list()
@@ -1187,6 +1197,18 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
               }
             }
             tau2_metaan_dum[j,k,] <- metaan_g$tau2
+            L_sigma2 <- length(metaan_g$sigma2)
+            if (L_sigma2 > 0) {
+              if (length(dim(sigma2_metaan_dum)) < 4) {
+                sigma2_metaan_dum <- array(NA_real_, dim = c(q, q, G, L_sigma2)) # add appropriate size (only in first run of the loop)
+                if (!is.null(metaan_g$s.names)) dimnames(sigma2_metaan_dum)[[4]] <- metaan_g$s.names
+              }
+              if (L_sigma2 == dim(sigma2_metaan_dum)[4]) {
+                for (l in 1:L_sigma2) sigma2_metaan_dum[j, k, , l] <- metaan_g$sigma2[l]
+              } # else: a different number of components than earlier elements reported (shouldn't
+                #       happen with a fixed random-effects structure) -- leave NA rather than
+                #       mis-align values across a resize.
+            }
           }else{# FE
             if(G > 1){
               if(Moderators == 1){ # Moderators
@@ -1257,16 +1279,22 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
       #names(dT_start) <- "DeltaT_star value"
       if(!is.null(StudiesComplexEV)) names(StudiesComplexEV) <- "Study indices for which (some of) the eigenvalues are complex"
       if(!is.null(StudiesNegEV)) names(StudiesNegEV) <- "Study indices for which (some of) the eigenvalues are negative"
+      if(!is.null(StudiesRepeatedEV)) names(StudiesRepeatedEV) <- "Study indices for which Phi has repeated (diagonalizable) eigenvalues (so there are multiple drift matrices belonging to that Phi)"
       if(!is.null(StudiesCovMxNotPosDef)) names(StudiesCovMxNotPosDef) <- "Study indices for which the covariance matrix is not positive definite"
       ratioDeltaT <- matrix(ratioDeltaT)
       colnames(ratioDeltaT) <- "Ratio DeltaT*/DeltaT"
       rownames(ratioDeltaT) <- paste0("Study ", rep(1:S))
       # Multivar and Trans
       if(Multivar == 1 & Trans == 1){
+        #
+        Overall_standPhi_DeltaTStar <- matrix(Phi_metaan_MV, byrow = T, ncol = q)
+        rownames(Overall_standPhi_DeltaTStar) <- paste0("overallPhi", 1:q, ".")
+        colnames(Overall_standPhi_DeltaTStar) <- paste0("overallPhi.", 1:q)
+        #
         if(FEorRE == 1){ # FE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         DeltaTStar = dT_star,
-                        Overall_standPhi_DeltaTStar = matrix(Phi_metaan_MV, byrow = T, ncol = q),
+                        Overall_standPhi_DeltaTStar = Overall_standPhi_DeltaTStar,
                         Overall_vecStandPhi_DeltaTStar = Phi_metaan_MV,
                         #elliptical_CI = multiCI,
                         LB_elliptical_CI = multiCI[1,],
@@ -1274,14 +1302,14 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
                         alpha_CI = alpha,
                         CovMx_OverallPhi_DeltaTStar = CovMxPhi_metaan,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         messagePhi = messagePhi,
                         summaryMetaAnalysis = summary(metaan))
         } else{ # RE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         DeltaTStar = dT_star,
-                        Overall_standPhi_DeltaTStar = matrix(Phi_metaan_MV, byrow = T, ncol = q),
+                        Overall_standPhi_DeltaTStar = Overall_standPhi_DeltaTStar,
                         Overall_vecStandPhi_DeltaTStar = Phi_metaan_MV,
                         #elliptical_CI = multiCI,
                         LB_elliptical_CI = multiCI[1,],
@@ -1289,49 +1317,76 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
                         alpha_CI = alpha,
                         CovMx_OverallPhi_DeltaTStar = CovMxPhi_metaan,
                         tau2 = tau2_metaan_MV,
+                        sigma2 = sigma2_metaan_MV,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         messagePhi = messagePhi,
                         summaryMetaAnalysis = summary(metaan))
         }
       # Multivar and Dummies
       }else if(Multivar == 1 & Trans == 0){
+        #
+        labelPhi <- rep(paste0("overallPhi", 1:q, "."), q)
+        labelDeltaPhi <- rep(rownames(minPhi), each = q)
+        Overall_standPhi_PerUniqueTimeInterval = matrix(Phi_metaan_MV, byrow = T, ncol = q)
+        rownames(Overall_standPhi_PerUniqueTimeInterval) <- paste(labelDeltaPhi, labelPhi)
+        colnames(Overall_standPhi_PerUniqueTimeInterval) <- paste0("overallPhi.", 1:q)
+        #
+        rownames(Phi_metaan_MV) <- rownames(minPhi)
+        colnames(Phi_metaan_MV) <- colnames(minPhi)
+        #
         if(FEorRE == 1){ # FE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, DeltaTStar = DeltaTStar, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         UniqueTimeIntervals = dT,
-                        Overall_standPhi_PerUniqueTimeInterval = matrix(Phi_metaan_MV, byrow = T, ncol = q),
+                        Overall_standPhi_PerUniqueTimeInterval = Overall_standPhi_PerUniqueTimeInterval,
                         Overall_vecStandPhi_PerUniqueTimeInterval = Phi_metaan_MV,
                         LB_elliptical_CI = minPhi,
                         UB_elliptical_CI = maxPhi,
                         alpha_CI = alpha,
                         CovMx_OverallPhi_PerUniqueTimeInterval = CovMxPhi_metaan,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         summaryMetaAnalysis = summary(metaan))
         } else{ # RE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, DeltaTStar = DeltaTStar, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         UniqueTimeIntervals = dT,
-                        Overall_standPhi_PerUniqueTimeInterval = matrix(Phi_metaan_MV, byrow = T, ncol = q),
+                        Overall_standPhi_PerUniqueTimeInterval = Overall_standPhi_PerUniqueTimeInterval,
                         Overall_vecStandPhi_PerUniqueTimeInterval = Phi_metaan_MV,
                         LB_elliptical_CI = minPhi,
                         UB_elliptical_CI = maxPhi,
                         alpha_CI = alpha,
                         CovMx_OverallPhi_PerUniqueTimeInterval = CovMxPhi_metaan,
                         tau2 = tau2_metaan_MV,
+                        sigma2 = sigma2_metaan_MV,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         summaryMetaAnalysis = summary(metaan))
         }
       # Univar and Trans
       }else if(Multivar == 0 & Trans == 1){
+        #
+        rownames(Phi_metaan) <- paste0("overallPhi", 1:q, ".")
+        colnames(Phi_metaan) <- paste0("overallPhi.", 1:q)
+        #
+        labelPhi_q <- rep(paste0("overallPhi", 1:q), each = q)
+        labelPhi_all <- paste0(labelPhi_q, 1:q)
+        Overall_vecStandPhi_DeltaTStar <- c(t(Phi_metaan))
+        names(Overall_vecStandPhi_DeltaTStar) <- labelPhi_all
+        #
+        rownames(minPhi) <- rownames(maxPhi) <- rownames(Phi_metaan)
+        colnames(minPhi) <- colnames(maxPhi) <- colnames(Phi_metaan)
+        #
+        rownames(sePhi_metaan) <- rownames(Phi_metaan)
+        colnames(sePhi_metaan) <- colnames(Phi_metaan)
+        #
         if(FEorRE == 1){ # FE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         DeltaTStar = dT_star,
-                        Overall_standPhi_DeltaTStar = matrix(Phi_metaan, byrow = T, ncol = q),
-                        Overall_vecStandPhi_DeltaTStar = Phi_metaan,
+                        Overall_standPhi_DeltaTStar = Phi_metaan,
+                        Overall_vecStandPhi_DeltaTStar = Overall_vecStandPhi_DeltaTStar,
                         LB_CI = minPhi,
                         UB_CI = maxPhi,
                         alpha_CI = alpha,
@@ -1339,33 +1394,49 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
                         pvalue_HeterogeneityTest = QEp_metaan,
                         pvalue_OmnibusCoefTest_IfModerator = QMp_metaan,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         summaryMetaAnalysis_jk = summaryMetaAnalysis_jk)
         } else{ # RE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         DeltaTStar = dT_star,
-                        Overall_standPhi_DeltaTStar = matrix(Phi_metaan, byrow = T, ncol = q),
-                        Overall_vecStandPhi_DeltaTStar = Phi_metaan,
+                        Overall_standPhi_DeltaTStar = Phi_metaan,
+                        Overall_vecStandPhi_DeltaTStar = Overall_vecStandPhi_DeltaTStar,
                         LB_CI = minPhi,
                         UB_CI = maxPhi,
                         alpha_CI = alpha,
                         se_Overall_standPhi_DeltaTStar = sePhi_metaan,
                         tau2 = tau2_metaan,
+                        sigma2 = sigma2_metaan,
                         pvalue_HeterogeneityTest = QEp_metaan,
                         pvalue_OmnibusCoefTest_IfModerator = QMp_metaan,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         summaryMetaAnalysis_jk = summaryMetaAnalysis_jk)
         }
       # Univar and Dummies
       }else if(Multivar == 0 & Trans == 0){
+        #
+        labelPhi <- rep(paste0("overallPhi", 1:q, "."), q)
+        labelDelta <- rep(dimnames(minPhi)[[3]], each = q)
+        Overall_vecStandPhi_PerUniqueTimeInterval = matrix(Phi_metaan_dum, byrow = T, ncol = q)
+        rownames(Overall_vecStandPhi_PerUniqueTimeInterval) <- paste(labelDelta, labelPhi)
+        colnames(Overall_vecStandPhi_PerUniqueTimeInterval) <- paste0("overallPhi.", 1:q)
+        #
+        labelPhi_j <- paste0("overallPhi", 1:q, ".")
+        labelPhi_k <- paste0("overallPhi.", 1:q)
+        dimnames(minPhi)[[1]] <- dimnames(maxPhi)[[1]] <- labelPhi_j
+        dimnames(minPhi)[[2]] <- dimnames(maxPhi)[[2]] <- labelPhi_k
+        dimnames(Phi_metaan_dum)[[1]] <- dimnames(sePhi_metaan_dum)[[1]] <- labelPhi_j
+        dimnames(Phi_metaan_dum)[[2]] <- dimnames(sePhi_metaan_dum)[[2]] <- labelPhi_k
+        dimnames(Phi_metaan_dum)[[3]] <- dimnames(sePhi_metaan_dum)[[3]] <- dimnames(minPhi)[[3]]
+        #
         if(FEorRE == 1){ # FE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, DeltaTStar = DeltaTStar, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         UniqueTimeIntervals = dT,
-                        Overall_standPhi_PerUniqueTimeInterval = matrix(Phi_metaan_dum, byrow = T, ncol = q),
-                        Overall_vecStandPhi_PerUniqueTimeInterval = Phi_metaan_dum,
+                        Overall_standPhi_PerUniqueTimeInterval = Phi_metaan_dum,
+                        Overall_vecStandPhi_PerUniqueTimeInterval = Overall_vecStandPhi_PerUniqueTimeInterval,
                         LB_CI = minPhi,
                         UB_CI = maxPhi,
                         alpha_CI = alpha,
@@ -1373,23 +1444,24 @@ CTmeta <- function(N, DeltaT, DeltaTStar, Phi, SigmaVAR = NULL, Gamma = NULL, Mo
                         pvalue_HeterogeneityTest = QEp_metaan,
                         pvalue_OmnibusCoefTest = QMp_metaan,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         summaryMetaAnalysis_jk = summaryMetaAnalysis_jk)
         } else{ # RE
           final <- list(NrStudies = S, N = N, DeltaT = DeltaT, DeltaTStar = DeltaTStar, Phi = Phi, SigmaVAR = SigmaVAR, Gamma = Gamma, Moderators = Moderators, Mod = Mod, FEorRE = FEorRE,
                         UniqueTimeIntervals = dT,
-                        Overall_standPhi_PerUniqueTimeInterval = matrix(Phi_metaan_dum, byrow = T, ncol = q),
-                        Overall_vecStandPhi_PerUniqueTimeInterval = Phi_metaan_dum,
+                        Overall_standPhi_PerUniqueTimeInterval = Phi_metaan_dum,
+                        Overall_vecStandPhi_PerUniqueTimeInterval = Overall_vecStandPhi_PerUniqueTimeInterval,
                         LB_CI = minPhi,
                         UB_CI = maxPhi,
                         alpha_CI = alpha,
                         se_Overall_standPhi_PerUniqueTimeInterval = sePhi_metaan_dum,
                         tau2 = tau2_metaan_dum,
+                        sigma2 = sigma2_metaan_dum,
                         pvalue_HeterogeneityTest = QEp_metaan,
                         pvalue_OmnibusCoefTest = QMp_metaan,
                         messageTrans = messageTrans, messageMultivar = messageMultivar,
-                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
+                        StudiesComplexEV = StudiesComplexEV, StudiesNegEV = StudiesNegEV, StudiesRepeatedEV = StudiesRepeatedEV, StudiesCovMxNotPosDef = StudiesCovMxNotPosDef,
                         ratioDeltaT = ratioDeltaT,
                         summaryMetaAnalysis_jk = summaryMetaAnalysis_jk)
         }

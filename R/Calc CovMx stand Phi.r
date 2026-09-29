@@ -12,6 +12,7 @@
 #' @param alpha Optional. The alpha level in determining the (1-alpha)*100\% CI. By default, alpha is set to 0.05, resulting in a 95\% CI.
 #'
 #' @return This function returns the vectorized standardized lagged effects and - if N is part of input - their covariance matrix and the corresponding elliptical/multivariate 95\% CI.
+#' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @export
 #' @examples
@@ -132,25 +133,32 @@ StandPhi <- function(N = NULL, Phi, SigmaVAR = NULL, Gamma = NULL, alpha = 0.05)
 
 
 if(q > 1){
-  Sxy <- sqrt(diag(diag(Gamma)))
+  # Note: sqrt(diag(diag(Gamma))) is NOT used here -- for a 1x1 Gamma, diag(x) with a single
+  # non-integer x is R's "create an x-by-x identity matrix" shorthand (see ?diag), not "a 1x1
+  # matrix containing x"; e.g. diag(diag(matrix(2.5,1,1))) silently returns a 2x2 identity matrix.
+  # diag(sqrt(diag(Gamma)), nrow = nrow(Gamma)) is the dimension-safe equivalent for every q
+  # (including q = 1, handled in the else-branch below), and matches the old formula exactly for q > 1.
+  Sxy <- diag(sqrt(diag(Gamma)), nrow = nrow(Gamma))
   Gamma_s <- solve(Sxy) %*% Gamma %*% solve(Sxy)
   Phi_s <- solve(Sxy) %*% Phi %*% Sxy
   SigmaVAR_s <- solve(Sxy) %*% SigmaVAR %*% solve(Sxy)
   #
-  S <- sqrt(diag(diag(SigmaVAR)))
+  S <- diag(sqrt(diag(SigmaVAR)), nrow = nrow(SigmaVAR))
   ResidCorrMx <- solve(S) %*% SigmaVAR %*% solve(S)
   #
   vecPhi <- as.vector(t(Phi_s))
 }else{
-  Sxy <- sqrt(diag(diag(Gamma)))
+  # See the q > 1 branch above for why diag(diag(Gamma)) is unsafe for a 1x1 Gamma; here q == 1 is
+  # exactly the case that formula got wrong, so a explicit 1x1 matrix is built directly instead.
+  Sxy <- matrix(sqrt(Gamma), 1, 1)
   Gamma_s <- solve(Sxy) * Gamma * solve(Sxy)
   Phi_s <- solve(Sxy) * Phi * Sxy
   SigmaVAR_s <- solve(Sxy) * SigmaVAR * solve(Sxy)
   #
-  S <- sqrt(diag(diag(SigmaVAR)))
+  S <- matrix(sqrt(SigmaVAR), 1, 1)
   ResidCorrMx <- solve(S) * SigmaVAR * solve(S)
   #
-  vechi <- Phi_s
+  vecPhi <- Phi_s
 }
 
 
@@ -158,42 +166,34 @@ if(!is.null(N)){
 
   CovMx <- kronecker(SigmaVAR_s, solve(Gamma_s)) / (N-q)
 
-  # Determine points on 95% LL contour
+  # Determine the elliptical/multivariate (1-alpha)*100% CI for each element of vecPhi.
+  #
+  # This is the EXACT projection of the confidence ellipsoid {x : (x-mu)'CovMx^-1(x-mu) <= Chi2}
+  # onto each coordinate, mu_k +/- sqrt(Chi2 * CovMx_kk) -- using only the diagonal of CovMx, no
+  # eigendecomposition needed. (Until Sept 2026 this instead used eigen(CovMx) and took the
+  # per-element min/max over only the q*q ellipsoid-boundary points lying along CovMx's own
+  # eigenvectors; that construction always under-covers relative to the ellipsoid's true per-element
+  # extent, since those points are a strict subset of the full boundary, and -- because CovMx =
+  # kron(SigmaVAR_s, solve(Gamma_s)) is a Kronecker product -- its eigenvalues are often (near-)
+  # degenerate, which made eigen()'s eigenvector choice numerically unstable and could even make the
+  # resulting interval change non-smoothly as a function of e.g. DeltaT. The formula below is the
+  # mathematically exact marginal extent, and -- because the q*q resulting per-element intervals
+  # jointly contain the whole ellipsoid -- gives correct SIMULTANEOUS (1-alpha) coverage for all q*q
+  # elements at once (a Scheffe-type argument), which the old construction did not.)
   mu_Phi <- vecPhi
   CovMx_Phi <- CovMx
-  eigenCovMx <- eigen(CovMx_Phi)
-  lambda <- eigenCovMx$val
-  if(any(lambda < 0)){
-    message("Some of the eigenvalues of the covariance matrix of Phi are negative. \n",
+  Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE)
+  CovMx_diag <- diag(CovMx_Phi)
+  if(any(CovMx_diag < 0)){
+    message("Some of the diagonal entries of the covariance matrix of Phi are negative (a numerical artifact of a near-singular covariance matrix). \n",
             "The corresponding confidence interval(s), in $multiCI_vecStandPhi_DeltaT, are NA."
     )
-    which_lambda <- which(eigenCovMx$val < 0)
-    lambda[which_lambda] <- 0
+    which_neg <- which(CovMx_diag < 0)
+    CovMx_diag[which_neg] <- NA
   }
-  E <- eigenCovMx$vec
-  #df1F <- q*q*qf(p=alpha, df1=q*q, df2=(N-q*q), lower.tail=FALSE)
-  Chi2 <- qchisq(p=alpha, df=(q*q), lower.tail=FALSE) # for large N, df1F goes to Chi2
-  LB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-  UB_vecPhi <- matrix(NA, nrow=q*q, ncol =q*q)
-  LL <- matrix(NA, nrow=q*q, ncol=2)
-  teller = 0
-  for(row in 1:q){
-    for(column in 1:q){
-      teller = teller + 1
-      #LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-      #UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(df1F * lambda[teller]) * E[,teller], nrow = 1)
-      LB_vecPhi[teller,] <- matrix(mu_Phi - sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-      UB_vecPhi[teller,] <- matrix(mu_Phi + sqrt(Chi2 * lambda[teller]) * E[,teller], nrow = 1)
-      LL[teller,1] <- t(LB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (LB_vecPhi[teller,]-mu_Phi)
-      LL[teller,2] <- t(UB_vecPhi[teller,]-mu_Phi) %*% solve(CovMx_Phi) %*% (UB_vecPhi[teller,]-mu_Phi)
-    }
-  }
-  minPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, min)
-  maxPhi <- apply(rbind(LB_vecPhi, UB_vecPhi), 2, max)
-  if(any(lambda <= 0)){
-    minPhi[which_lambda] <- NA
-    maxPhi[which_lambda] <- NA
-  }
+  halfwidth <- sqrt(Chi2 * CovMx_diag)
+  minPhi <- mu_Phi - halfwidth
+  maxPhi <- mu_Phi + halfwidth
   multiCI <- rbind(minPhi, maxPhi)
   rownames(multiCI) <- c("LB", "UB")
   sub = NULL

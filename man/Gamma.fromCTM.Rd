@@ -41,3 +41,6 @@ Gamma.fromCTM(Drift, Sigma)
 #Gamma.fromCTM(out_CTM)
 
 }
+\author{
+Rebecca M. Kuiper
+}

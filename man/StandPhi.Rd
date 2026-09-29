@@ -70,3 +70,6 @@ StandPhi(N = NULL, Phi, SigmaVAR)
 StandPhi(Phi = Phi, SigmaVAR = SigmaVAR)
 
 }
+\author{
+Rebecca M. Kuiper
+}

@@ -96,3 +96,6 @@ StandTransPhi(DeltaTStar, DeltaT, N = NULL, Phi)
 StandTransPhi(DeltaTStar, DeltaT, Phi = Phi)
 
 }
+\author{
+Rebecca M. Kuiper
+}

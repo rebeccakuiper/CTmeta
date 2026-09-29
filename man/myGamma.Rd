@@ -17,4 +17,7 @@ An example of Gamma: a stacked matrix of covariance matrices of the data; for q 
 data(myGamma)
 
 }
+\author{
+Rebecca M. Kuiper
+}
 \keyword{datasets}

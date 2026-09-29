@@ -1,3 +1,4 @@
+#' @author Rebecca M. Kuiper
 #' @exportS3Method print CTmeta
 #' @export print.CTmeta
 #' @export
@@ -51,6 +52,12 @@ print.CTmeta <- function(x, digits = NULL)
     cat("\n")
     cat("The studies with negative (real parts of the) eigenvalues: \n")
     cat(x$StudiesNegEV)
+    cat("\n")
+  }
+  if(!is.null(x$StudiesRepeatedEV)) {
+    cat("\n")
+    cat("The studies for which Phi has repeated eigenvalues (so there are multiple drift matrices belonging to that Phi, though there is just one Phi corresponding to those drift matrices): \n")
+    cat(x$StudiesRepeatedEV)
     cat("\n")
   }
   if(!is.null(x$StudiesCovMxNotPosDef)) {

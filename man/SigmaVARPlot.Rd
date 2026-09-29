@@ -138,3 +138,6 @@ Lty <- c(1,2,1,2)
 SigmaVARPlot(DeltaT, Phi, SigmaVAR, Stand = 1, Min = 0, Max = 10, Step = 0.05, WhichElements = WhichElements, Labels = Labels, Col = Col, Lty = Lty)
 
 }
+\author{
+Rebecca M. Kuiper
+}
