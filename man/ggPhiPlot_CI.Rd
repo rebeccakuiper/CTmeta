@@ -41,7 +41,7 @@ It also takes a fitted object from the classes "varest" (from the VAR() function
 
 \item{alpha}{Optional. The alpha level for the (1-alpha)*100\% CI. By default, alpha = 0.05, resulting in a 95\% CI.}
 
-\item{Min}{Optional. Minimum time interval used in the plot. By default, Min = 0. Note that DeltaT = 0 itself is skipped internally: Phi(0) = I exactly, so the CI there would be a zero-width point and StandPhi() cannot standardize a residual covariance matrix of exactly zero.}
+\item{Min}{Optional. Minimum time interval used in the plot. By default, Min = 0, in which case the plot starts at the first time interval after 0 (i.e., at Step). Note that DeltaT = 0 itself is always skipped internally: Phi(0) = I exactly, so the CI there would be a zero-width point and StandPhi() cannot standardize a residual covariance matrix of exactly zero. A note about this is only printed when Min is explicitly set to a value <= 0 by the user, not when the default is used.}
 
 \item{Max}{Optional. Maximum time interval used in the plot. By default, Max = 10.}
 
@@ -55,10 +55,14 @@ It also takes a fitted object from the classes "varest" (from the VAR() function
 
 \item{ShowDrift}{Optional. Indicator (TRUE/FALSE) for whether the corresponding (standardized) Drift_ij value is shown in each panel's header box, alongside Phi(DeltaT)_ij. By default, ShowDrift = TRUE.}
 
-\item{Title}{Optional. A character or a list consisting of maximum 2 character-strings or 'expression' class objects that together represent the title of the plot; see ggPhiPlot(). By default, Title = NULL, in which case a default title is used.}
+\item{Title}{Optional. A character or a list consisting of maximum 2 character-strings or 'expression' class objects that together represent the title and subtitle of the plot (the first element is the title, the second, if present, the subtitle); see ggPhiPlot(). By default, Title = NULL, in which case a default title and subtitle are used.}
 }
 \value{
-This function returns a Phi-plot with elliptical/multivariate confidence intervals for a range of time intervals. The default subtitle automatically wraps onto as many lines as needed so it does not run off the plot; when the eventual output size is known in advance (e.g. before a specific \code{ggsave(..., width = , height = )} call), open a graphics device of that same size (e.g. \code{png(width = , height = )}) before calling this function, so the wrapping is based on the exact size rather than an estimate.
+This function returns a Phi-plot with elliptical/multivariate confidence intervals for a range of time intervals.
+The default subtitle automatically wraps onto as many lines as needed so it does not run off the plot;
+when the eventual output size is known in advance (e.g. before a specific \code{ggsave(..., width = , height = )} call),
+open a graphics device of that same size (e.g. \code{png(width = , height = )}) before calling this function,
+so the wrapping is based on the exact size rather than an estimate.
 }
 \description{
 This function makes a Phi-plot of the standardized Phi(DeltaT) for a range of time intervals, based on its
@@ -68,11 +72,28 @@ facetted grid, since showing q*q ribbons in a single panel (as ggPhiPlot() does 
 would be unreadable.
 }
 \details{
-Note that this function always works with the *standardized* Drift/Gamma (and hence standardized Phi),
+Note that this function always shows the *standardized* Phi(DeltaT),
 since the elliptical CI from \code{\link{StandPhi}} is only meaningful for standardized lagged effects
-(it is what makes cross-lagged effects comparable in the first place). Either continuous-time input
-(Drift, and Gamma or Sigma) or discrete-time input (Phi and SigmaVAR, with DeltaT) can be provided; in
+(it is what makes cross-lagged effects comparable in the first place). Either (un)standardized continuous-time input
+(Drift, and Gamma or Sigma) or (un)standardized discrete-time input (Phi and SigmaVAR, with DeltaT) can be provided; in
 the latter case, CTMparam() is used to obtain the corresponding Drift (and Gamma, if needed).
+
+
+\strong{Priority of the input arguments.} If more than one set of input is provided, the following determines which is used:
+\itemize{
+  \item The stationary covariance matrix Gamma is taken from \code{Gamma} if it is provided;
+  otherwise it is calculated from \code{Drift} and \code{Sigma}, if provided;
+  and otherwise from \code{Phi} and \code{SigmaVAR}, if \code{SigmaVAR} is provided.
+  Hence, \code{Gamma} is used over \code{Sigma} and \code{SigmaVAR}, and \code{Sigma} is used over \code{SigmaVAR}.
+  \item \code{Drift} is used over \code{Phi}:
+  the plotted Phi(DeltaT) is always calculated from the drift matrix, as expm(Drift * DeltaT).
+  The only exception is when neither \code{Gamma} nor \code{Sigma} is provided, so that Gamma has to be calculated from \code{Phi} and \code{SigmaVAR},
+  while \code{Phi} does not correspond to \code{Drift} (that is, \code{Phi} differs from expm(Drift * DeltaT), using a relative tolerance of 0.001).
+  Then the confidence intervals would otherwise be based on a Gamma belonging to different dynamics than the plotted estimates, so \code{Drift} is ignored,
+  \code{Phi} and \code{SigmaVAR} are used (with the drift matrix obtained from \code{Phi} via \code{\link{CTMparam}}), and a message is printed.
+  \item If \code{Phi} is provided in addition to \code{Drift} and Gamma is obtained from \code{Gamma} or from \code{Sigma} (so not from \code{Phi} and \code{SigmaVAR}),
+  \code{Phi} is not used at all.
+}
 }
 \examples{
 

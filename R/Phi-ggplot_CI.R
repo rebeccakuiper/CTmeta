@@ -6,11 +6,29 @@
 #' facetted grid, since showing q*q ribbons in a single panel (as ggPhiPlot() does for the point estimates)
 #' would be unreadable.
 #'
-#' Note that this function always works with the *standardized* Drift/Gamma (and hence standardized Phi),
+#' Note that this function always shows the *standardized* Phi(DeltaT),
 #' since the elliptical CI from \code{\link{StandPhi}} is only meaningful for standardized lagged effects
-#' (it is what makes cross-lagged effects comparable in the first place). Either continuous-time input
-#' (Drift, and Gamma or Sigma) or discrete-time input (Phi and SigmaVAR, with DeltaT) can be provided; in
+#' (it is what makes cross-lagged effects comparable in the first place). Either (un)standardized continuous-time input
+#' (Drift, and Gamma or Sigma) or (un)standardized discrete-time input (Phi and SigmaVAR, with DeltaT) can be provided; in
 #' the latter case, CTMparam() is used to obtain the corresponding Drift (and Gamma, if needed).
+#'
+#' @details
+#' \strong{Priority of the input arguments.} If more than one set of input is provided, the following determines which is used:
+#' \itemize{
+#'   \item The stationary covariance matrix Gamma is taken from \code{Gamma} if it is provided;
+#'   otherwise it is calculated from \code{Drift} and \code{Sigma}, if provided;
+#'   and otherwise from \code{Phi} and \code{SigmaVAR}, if \code{SigmaVAR} is provided.
+#'   Hence, \code{Gamma} is used over \code{Sigma} and \code{SigmaVAR}, and \code{Sigma} is used over \code{SigmaVAR}.
+#'   \item \code{Drift} is used over \code{Phi}:
+#'   the plotted Phi(DeltaT) is always calculated from the drift matrix, as expm(Drift * DeltaT).
+#'   The only exception is when neither \code{Gamma} nor \code{Sigma} is provided, so that Gamma has to be calculated from \code{Phi} and \code{SigmaVAR},
+#'   while \code{Phi} does not correspond to \code{Drift} (that is, \code{Phi} differs from expm(Drift * DeltaT), using a relative tolerance of 0.001).
+#'   Then the confidence intervals would otherwise be based on a Gamma belonging to different dynamics than the plotted estimates, so \code{Drift} is ignored,
+#'   \code{Phi} and \code{SigmaVAR} are used (with the drift matrix obtained from \code{Phi} via \code{\link{CTMparam}}), and a message is printed.
+#'   \item If \code{Phi} is provided in addition to \code{Drift} and Gamma is obtained from \code{Gamma} or from \code{Sigma} (so not from \code{Phi} and \code{SigmaVAR}),
+#'   \code{Phi} is not used at all.
+#' }
+#'
 #'
 #' @param DeltaT Optional. The time interval used for the (un)standardized input matrices. By default, DeltaT = 1.
 #' @param Phi Optional (either Phi or Drift; used together with SigmaVAR). Matrix of size q times q of (un)standardized lagged effects.
@@ -21,16 +39,20 @@
 #' @param Gamma Optional (either Sigma or Gamma; used together with Drift). Stationary covariance matrix, that is, the contemporaneous covariance matrix of the data.
 #' @param N Required. Number of persons (panel data) or number of measurement occasions - 1 (time series data); used by \code{\link{StandPhi}} to determine the covariance matrix (and hence the CI) of the vectorized standardized Phi. Unlike an illustrative plot of Phi(DeltaT) alone, a CI cannot be shown without a sample size, so N has no default here -- use your study's (or an intended/planned) N.
 #' @param alpha Optional. The alpha level for the (1-alpha)*100\% CI. By default, alpha = 0.05, resulting in a 95\% CI.
-#' @param Min Optional. Minimum time interval used in the plot. By default, Min = 0. Note that DeltaT = 0 itself is skipped internally: Phi(0) = I exactly, so the CI there would be a zero-width point and StandPhi() cannot standardize a residual covariance matrix of exactly zero.
+#' @param Min Optional. Minimum time interval used in the plot. By default, Min = 0, in which case the plot starts at the first time interval after 0 (i.e., at Step). Note that DeltaT = 0 itself is always skipped internally: Phi(0) = I exactly, so the CI there would be a zero-width point and StandPhi() cannot standardize a residual covariance matrix of exactly zero. A note about this is only printed when Min is explicitly set to a value <= 0 by the user, not when the default is used.
 #' @param Max Optional. Maximum time interval used in the plot. By default, Max = 10.
 #' @param Step Optional. The step-size taken in the time intervals. By default, Step = 0.1.
 #' @param DiagYaxis Optional. Vector of length 2, the (starting) y-axis limits used for the diagonal (autoregressive) panels. If the CI does not fit, the panel automatically expands (scales = "free_y" per panel), so this only sets a sensible starting range. By default, DiagYaxis = c(-0.2, 1).
 #' @param offDiagYaxis Optional. Vector of length 2, the (starting) y-axis limits used for the off-diagonal (cross-lagged) panels; see DiagYaxis. By default, offDiagYaxis = c(-0.5, 0.5).
 #' @param CItransparency Optional. Alpha-transparency (0 = fully transparent, 1 = fully opaque) of the CI ribbon. By default, CItransparency = 0.15.
 #' @param ShowDrift Optional. Indicator (TRUE/FALSE) for whether the corresponding (standardized) Drift_ij value is shown in each panel's header box, alongside Phi(DeltaT)_ij. By default, ShowDrift = TRUE.
-#' @param Title Optional. A character or a list consisting of maximum 2 character-strings or 'expression' class objects that together represent the title of the plot; see ggPhiPlot(). By default, Title = NULL, in which case a default title is used.
+#' @param Title Optional. A character or a list consisting of maximum 2 character-strings or 'expression' class objects that together represent the title and subtitle of the plot (the first element is the title, the second, if present, the subtitle); see ggPhiPlot(). By default, Title = NULL, in which case a default title and subtitle are used.
 #'
-#' @return This function returns a Phi-plot with elliptical/multivariate confidence intervals for a range of time intervals. The default subtitle automatically wraps onto as many lines as needed so it does not run off the plot; when the eventual output size is known in advance (e.g. before a specific \code{ggsave(..., width = , height = )} call), open a graphics device of that same size (e.g. \code{png(width = , height = )}) before calling this function, so the wrapping is based on the exact size rather than an estimate.
+#' @return This function returns a Phi-plot with elliptical/multivariate confidence intervals for a range of time intervals.
+#' The default subtitle automatically wraps onto as many lines as needed so it does not run off the plot;
+#' when the eventual output size is known in advance (e.g. before a specific \code{ggsave(..., width = , height = )} call),
+#' open a graphics device of that same size (e.g. \code{png(width = , height = )}) before calling this function,
+#' so the wrapping is based on the exact size rather than an estimate.
 #' @author Nuria Real-Brioso, Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @importFrom ggplot2 ggplot
@@ -138,78 +160,52 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
   stopifnot(is.matrix(Drift), ncol(Drift) == q, q >= 1)
 
 
-  ################################################################################################
-  # Resolve Gamma and standardize Drift & Gamma ------------------------------------------------
-  # (Completes the two input paths that were TO DO stubs in the original draft script: Drift +
-  # Sigma, and Drift + Gamma, both now handled -- and standardized the same way ggPhiPlot() does
-  # for Stand = 1, i.e. via Sxy = sqrt(diag(diag(Gamma))).)
-  ################################################################################################
-
   if(is.null(Gamma) & is.null(Sigma) & is.null(SigmaVAR)){
     ErrorMessage <- ("One of SigmaVAR, Sigma, or Gamma should be part of the input (together with Phi or Drift, respectively).")
     return(ErrorMessage)
     stop(ErrorMessage)
   }
   if(is.null(Gamma)){
-    if(!is.null(SigmaVAR)){
+    if(!is.null(Sigma)){
+      Check_Sigma(Sigma, q)
+      Gamma <- Gamma.fromCTM(Drift, Sigma)
+    }else if(!is.null(SigmaVAR)){
       Check_SigmaVAR(SigmaVAR, q)
       if(is.null(Phi)){
         Phi <- expm(Drift * DeltaT)
+      }else if(!identical(dim(as.matrix(Phi)), dim(as.matrix(Drift)))){
+        ErrorMessage <- ("Phi and Drift do not have the same dimensions; please provide either one of them, or matrices of the same size.")
+        return(ErrorMessage)
+        stop(ErrorMessage)
+      }else if(!isTRUE(all.equal(unname(as.matrix(Phi)), unname(as.matrix(expm(Drift * DeltaT))), tolerance = .001))){
+        # Gamma is about to be calculated from Phi and SigmaVAR, whereas the plotted estimates are
+        # based on Drift (expm(Drift*deltas)). If Phi and Drift describe different dynamics, the CIs
+        # would be based on a Gamma that does not belong to the plotted process. So, in that case
+        # Drift is ignored and replaced by the drift implied by Phi.
+        message("Drift is ignored: it does not correspond to Phi (Phi differs from expm(Drift * DeltaT)); Phi and SigmaVAR are used.")
+        CTMp <- CTMparam(DeltaT, as.matrix(Phi), SigmaVAR = SigmaVAR)
+        if(!is.null(CTMp$ErrorMessage)){
+          ErrorMessage <- CTMp$ErrorMessage
+          return(ErrorMessage)
+          stop(ErrorMessage)
+        }
+        Drift <- as.matrix(CTMp$Drift)
       }
       Gamma <- Gamma.fromVAR(Phi, SigmaVAR)
-    }else if(!is.null(Sigma)){
-      Check_Sigma(Sigma, q)
-      Gamma <- Gamma.fromCTM(Drift, Sigma)
     }
   }else{
     Check_Gamma(Gamma, q)
   }
 
-  # Standardize Drift and Gamma (same transformation as ggPhiPlot()'s Stand = 1 and as StandPhi()
-  # applies internally to Phi/SigmaVAR); this makes elements of Phi comparable across (i,j) so the
-  # panels can be read side by side.
+  # Standardize Drift and Gamma
+  # (same transformation as ggPhiPlot()'s Stand = 1 and as StandPhi() applies internally to Phi/SigmaVAR);
+  # this makes elements of Phi comparable across (i,j) so the panels can be read side by side.
   #
-  # Note: sqrt(diag(diag(Gamma))) is NOT used here -- for a 1x1 Gamma, diag(x) with a single
-  # non-integer x is R's "create an x-by-x identity matrix" shorthand (see ?diag), not "a 1x1 matrix
-  # containing x"; e.g. diag(diag(matrix(2.5,1,1))) silently returns a 2x2 identity matrix, which
-  # would then make the standardization below fail (or silently misbehave) for q = 1. Building Sxy
-  # via diag(..., nrow = nrow(Gamma)) is the dimension-safe equivalent, correct for every q,
-  # including q = 1 (the same fix applied to StandPhi() itself; see Calc CovMx stand Phi.r).
-  Sxy   <- diag(sqrt(diag(Gamma)), nrow = nrow(Gamma))
+  Gamma <- as.matrix(Gamma)
+  Sxy   <- diag(sqrt(diag(Gamma)), nrow = nrow(Gamma)) # dimension-safe: correct for every q
   Gamma <- solve(Sxy) %*% Gamma %*% solve(Sxy)
   Drift <- solve(Sxy) %*% Drift %*% Sxy
 
-
-  ################################################################################################
-  # Corrected elliptical-CI helper -------------------------------------------------------------
-  #
-  # StandPhi()'s own $multiCI_vecStandPhi_DeltaT (see Calc CovMx stand Phi.r) builds the CI by
-  # taking the q*q vertices of the confidence ellipsoid along ITS OWN eigenvectors (of CovMx_Phi)
-  # and then taking the per-element min/max over those 2*q*q points. That is only a SUBSET of the
-  # ellipsoid's boundary, so (a) it understates the true per-element extent of the ellipsoid
-  # (it should reach further out) and, more importantly here, (b) because CovMx_Phi = kron(SigmaVAR_s,
-  # solve(Gamma_s))/(N-q) is a Kronecker product, several of its q*q eigenvalues are generically
-  # equal or very close (e.g. whenever two eigenvalue RATIOS of the two factor matrices coincide),
-  # so eigen()'s choice of eigenvectors within/near a (near-)degenerate eigenspace is numerically
-  # unstable -- it can rotate abruptly from one DeltaT grid point to the next even though CovMx_Phi
-  # itself changes smoothly with DeltaT. That is the mechanism behind the non-smooth "notches" seen
-  # when plotting the CI across a range of DeltaT (confirmed numerically: the discontinuities
-  # disappear when using the formula below instead, and did NOT depend on any random seed, because
-  # nothing here is stochastic -- StandPhi()'s CI is a deterministic function of Phi/Gamma/N/alpha).
-  #
-  # The fix used here computes the EXACT marginal range of the ellipsoid {x : (x-mu)'CovMx^-1(x-mu)
-  # <= Chi2} along each coordinate directly, which is mu_k +/- sqrt(Chi2 * CovMx_kk) -- i.e. only
-  # the DIAGONAL of CovMx is needed, no eigen-decomposition at all. This is both the mathematically
-  # correct (exact, not just a lower bound) per-element extent of the simultaneous confidence
-  # ellipsoid, and it is smooth in DeltaT by construction, since diag(CovMx(DeltaT)) is smooth.
-  ################################################################################################
-
-  .MarginalEllipseCI <- function(mu, CovMx, alpha, q2){
-    Chi2 <- qchisq(p = alpha, df = q2, lower.tail = FALSE)
-    v <- diag(CovMx)
-    halfwidth <- suppressWarnings(sqrt(Chi2 * v)) # v should be >=0 (it is a variance); guard just in case
-    list(LB = mu - halfwidth, UB = mu + halfwidth)
-  }
 
 
   ################################################################################################
@@ -220,9 +216,14 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
   if(any(deltas <= 0)){
     # At DeltaT = 0, Phi(0) = I exactly, so SigmaVAR(0) = Gamma - Phi(0) Gamma Phi(0)' = 0 exactly;
     # StandPhi() then divides by (the diagonal of) that zero matrix while standardizing it and
-    # errors ("system is exactly singular"). The CI there is a zero-width point anyway (mu is exact,
-    # no uncertainty), so DeltaT = 0 is simply skipped rather than worked around inside StandPhi().
-    message("Note: DeltaT = 0 is skipped (Phi(0) = I exactly, so the confidence interval there is a zero-width point and StandPhi() cannot standardize a residual covariance matrix of exactly zero).")
+    # errors ("system is exactly singular").
+    # The CI there is a zero-width point anyway (mu is exact, no uncertainty),
+    # so DeltaT = 0 is simply skipped rather than worked around inside StandPhi().
+    # Only mention this when the user explicitly asked for Min <= 0;
+    # with the default Min = 0, the message would be repeated on every call without telling the user anything actionable.
+    if(!missing(Min)){
+      message("Note: DeltaT = 0 is skipped (Phi(0) = I exactly, so the confidence interval there is a zero-width point and StandPhi() cannot standardize a residual covariance matrix of exactly zero).")
+    }
     deltas <- deltas[deltas > 0]
   }
   rows <- rep(seq_len(q), each = q)
@@ -230,11 +231,11 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
 
   results <- do.call(rbind, lapply(deltas, function(delta){
     Phi_delta <- expm(Drift * delta)
-    # StandPhi() is reused as-is for the standardization and CovMx (those are not affected by the
-    # issue above); only the CI itself is recomputed via .MarginalEllipseCI() instead of using
-    # StandPhi()'s own $multiCI_vecStandPhi_DeltaT, for the reasons explained above.
+    # StandPhi() provides the standardized Phi, its covariance matrix, and the elliptical (1-alpha)*100% CI
+    # (i.e, the exact marginal range mu_k +/- sqrt(Chi2 * CovMx_kk) of the confidence ellipsoid).
     res <- StandPhi(N = N, Phi = Phi_delta, Gamma = Gamma, alpha = alpha)
-    CI <- .MarginalEllipseCI(res$vecStandPhi_DeltaT, res$CovMx_vecStandPhi_DeltaT, alpha, q*q)
+    CI <- list(LB = unname(res$multiCI_vecStandPhi_DeltaT["LB", ]),
+               UB = unname(res$multiCI_vecStandPhi_DeltaT["UB", ]))
     data.frame(delta    = delta,
                row      = rows,
                col      = cols,
@@ -249,12 +250,12 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
   results$ymin_panel <- ifelse(diagonal, DiagYaxis[1], offDiagYaxis[1])
   results$ymax_panel <- ifelse(diagonal, DiagYaxis[2], offDiagYaxis[2])
 
-  # Panel strip labels: parsed Greek Phi(Delta[t])[ij] expressions, consistent with ggPhiPlot()'s
-  # legend labels (see Phi-ggplot.R); facet_wrap() renders these via labeller = label_parsed. When
-  # ShowDrift = TRUE, the panel's own (standardized) Drift_ij value is shown alongside it in the
+  # Panel strip labels: parsed Greek Phi(Delta[t])[ij] expressions, consistent with ggPhiPlot()'s legend labels (see Phi-ggplot.R);
+  # facet_wrap() renders these via labeller = label_parsed.
+  # When ShowDrift = TRUE, the panel's own (standardized) Drift_ij value is shown alongside it in the
   # same header box (rather than as a separate in-panel annotation), using the same ij subscript
   # convention as Phi(Delta[t])_ij, on its own line below Phi(Delta[t])_ij (via plotmath atop(),
-  # since plotmath expressions don't honour a literal "\n").
+  # since plotmath expressions do not honour/handle a literal "\n").
   CT_lookup <- results$CT[match(paste(rows, cols), paste(results$row, results$col))]
   if(ShowDrift){
     panel_str    <- sprintf('atop(Phi(Delta[t])[\"%d%d\"], Drift[\"%d%d\"]==\"%s\")',
@@ -267,8 +268,8 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
   }
   results$panel <- factor(panel_str, levels = panel_levels)
 
-  # Row-based colour + reciprocal-pair-based linetype, matching ggPhiPlot()'s convention (same
-  # colour for effects belonging to the same outcome variable/row; same linetype for Phi_ij/Phi_ji).
+  # Row-based colour + reciprocal-pair-based linetype, matching ggPhiPlot()'s convention
+  # (same colour for effects belonging to the same outcome variable/row; same linetype for Phi_ij/Phi_ji).
   pairs <- if(q > 1) combn(seq_len(q), 2) else matrix(nrow = 2, ncol = 0)
   pair_lty <- setNames(rep(c("dashed", "dotted", "dotdash", "longdash", "twodash"), length.out = max(1, ncol(pairs))),
                         apply(pairs, 2, paste0, collapse = ""))
@@ -281,7 +282,7 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
 
 
   ################################################################################################
-  # Axis labels (same style/expressions as ggPhiPlot(); see Phi-ggplot.R) -----------------------
+  # Axis labels (same style/expressions as ggPhiPlot(); see Phi-ggplot.R)
   ################################################################################################
 
   Xlab <- expression("Time-interval"~(Delta[t]))
@@ -397,7 +398,7 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
   if(is.null(Title)){
     Title_1 <- expression(Phi(Delta[t])*"-plot"~with~elliptical~CIs)
 
-    # Plotmath expressions (needed here for the Greek Delta[t]) don't honour a literal "\n", so any
+    # Plotmath expressions (needed here for the Greek Delta[t]) do not honour a literal "\n", so any
     # wrapping below is done via atop() -- one bquote()'d fragment per line -- rather than relying
     # on any automatic wrapping (ggplot2 does not wrap plotmath text on its own). The sentence is
     # split into word-level tokens so it can be packed onto as many lines as it actually needs --
@@ -473,7 +474,7 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
 
 
   ################################################################################################
-  # Plot ----------------------------------------------------------------------------------------
+  # Plot
   ################################################################################################
 
   while (!is.null(dev.list()))  dev.off()  # to reset the graphics pars to defaults, as in ggPhiPlot()
