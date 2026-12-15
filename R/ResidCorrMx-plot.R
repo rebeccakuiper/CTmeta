@@ -513,16 +513,8 @@ ResidCorrMxPlot <- function(DeltaT = 1, Phi = NULL, SigmaVAR = NULL, Drift = NUL
     op_all <- par(no.readonly = TRUE); on.exit(par(op_all), add = TRUE) # restore the user's graphics parameters on exit
     par(mar = c(5.1, 4.1, 4.1, 2.1)) # reset the margins to their defaults (instead of closing all graphics devices, which also closed the device that, e.g., Shiny or R Markdown draws in)
     par(mar=c(par('mar')[1:3], 0)) # optional, removes extraneous right inner margin space
-    plot.new()
-    l <- legend(0, 0,
-                legend = legendT, #cex=CEX,
-                bty = "n",
-                lty=Lty, # gives the legend appropriate symbols (lines)
-                lwd=LWD,
-                col=Col # gives the legend lines the correct color and width
-    )
-    # calculate right margin width in ndc
-    w <- 1.5 *( grconvertX(l$rect$w, to='ndc') - grconvertX(0, to='ndc') )
+    # calculate right margin width in ndc (legend width determined without creating an extra, blank, page)
+    w <- 1.5 * .LegendWidthNDC(legendT, Lty, LWD, Col)
     par(omd=c(0, 1-w, 0, 1))
     #
   }

@@ -448,17 +448,8 @@ PhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR = 
     op_all <- par(no.readonly = TRUE); on.exit(par(op_all), add = TRUE) # restore the user's graphics parameters on exit
     par(mar = c(5.1, 4.1, 4.1, 2.1)) # reset the margins to their defaults (instead of closing all graphics devices, which also closed the device that, e.g., Shiny or R Markdown draws in)
     par(mar=c(par('mar')[1:3], 0)) # optional, removes extraneous right inner margin space
-    plot.new() # here I create an empty plot such that I can determine the location of the legend (later on I also do this for the case of complex eigenvalues)
-    # TO DO look into how to do this in another way?
-    l <- legend(0, 0,
-                legend = legendT, #cex=CEX,
-                bty = "n",
-                lty=Lty, # gives the legend appropriate symbols (lines)
-                lwd=LWD,
-                col=Col # gives the legend lines the correct color and width
-    )
-    # calculate right margin width in ndc
-    w <- 1.5 *( grconvertX(l$rect$w, to='ndc') - grconvertX(0, to='ndc') )
+    # calculate right margin width in ndc (legend width determined without creating an extra, blank, page)
+    w <- 1.5 * .LegendWidthNDC(legendT, Lty, LWD, Col)
     par(omd=c(0, 1-w, 0, 1))
     #
   }
@@ -722,3 +713,18 @@ PhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR = 
 
 }
 
+
+# Internal helper (not exported): width of the legend as a fraction (ndc) of the width of the current graphics device.
+# It is determined on a temporary null device of the same size, so that no extra (blank) page is created on the user's
+# device (e.g., a blank first page in a pdf, as happened before when plot.new() was used for this).
+.LegendWidthNDC <- function(legendT, Lty, LWD, Col){
+  din <- graphics::par("din")
+  mar <- graphics::par("mar")
+  cur <- grDevices::dev.cur()
+  grDevices::pdf(NULL, width = din[1], height = din[2])
+  on.exit({grDevices::dev.off(); if(cur > 1) grDevices::dev.set(cur)}, add = TRUE)
+  graphics::par(mar = mar)
+  graphics::plot.new()
+  l <- graphics::legend(0, 0, legend = legendT, bty = "n", lty = Lty, lwd = LWD, col = Col, plot = FALSE)
+  graphics::grconvertX(l$rect$w, to = 'ndc') - graphics::grconvertX(0, to = 'ndc')
+}
