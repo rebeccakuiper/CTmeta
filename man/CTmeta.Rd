@@ -189,13 +189,13 @@ DeltaT <- matrix(c(2, 3, 1))
 DeltaTStar <- 1
 #
 # Create input:
-out_1 <- TransPhi_Corr(DeltaTStar = DeltaT[1], DeltaT = 1, N = N[1], corr_YXYX)
+out_1 <- TransPhi_Corr(DeltaTStar = DeltaT[1], DeltaT = 1, N = N[1], corr_YXYX = corr_YXYX)
 Phi_1 <- out_1$standPhi_DeltaTStar
 SigmaVAR_1 <- out_1$standSigmaVAR_DeltaTStar
-out_2 <- TransPhi_Corr(DeltaTStar = DeltaT[2], DeltaT = 1, N = N[2], corr_YXYX)
+out_2 <- TransPhi_Corr(DeltaTStar = DeltaT[2], DeltaT = 1, N = N[2], corr_YXYX = corr_YXYX)
 Phi_2 <- out_2$standPhi_DeltaTStar
 SigmaVAR_2 <- out_2$standSigmaVAR_DeltaTStar
-out_3 <- TransPhi_Corr(DeltaTStar = DeltaT[3], DeltaT = 1, N = N[3], corr_YXYX)
+out_3 <- TransPhi_Corr(DeltaTStar = DeltaT[3], DeltaT = 1, N = N[3], corr_YXYX = corr_YXYX)
 Phi_3 <- out_3$standPhi_DeltaTStar
 SigmaVAR_3 <- out_3$standSigmaVAR_DeltaTStar
 #
@@ -388,13 +388,13 @@ DeltaTStar <- 1
 # Use the function 'TransPhi_Corr' to calculate the corresponding standardized lagged effects matrix per primary study.
 # Note that one can already make the time-intervals equal via the arguments DeltaTStar and DeltaT, but CTmeta can as well.
 # In this example, I deliberately make the time-intervals unequal, such that the example is in line with the input (i.e., DeltaT <- matrix(c(2, 3, 1))) and such the resulting overall Phi should equal the Phi that underlies this lagged correlation matrix (which I check at the end).
-out_1 <- TransPhi_Corr(DeltaTStar = DeltaT[1], DeltaT = 1, N = N[1], corr_YXYX)
+out_1 <- TransPhi_Corr(DeltaTStar = DeltaT[1], DeltaT = 1, N = N[1], corr_YXYX = corr_YXYX)
 Phi_1 <- out_1$standPhi_DeltaTStar
 SigmaVAR_1 <- out_1$standSigmaVAR_DeltaTStar
-out_2 <- TransPhi_Corr(DeltaTStar = DeltaT[2], DeltaT = 1, N = N[2], corr_YXYX)
+out_2 <- TransPhi_Corr(DeltaTStar = DeltaT[2], DeltaT = 1, N = N[2], corr_YXYX = corr_YXYX)
 Phi_2 <- out_2$standPhi_DeltaTStar
 SigmaVAR_2 <- out_2$standSigmaVAR_DeltaTStar
-out_3 <- TransPhi_Corr(DeltaTStar = DeltaT[3], DeltaT = 1, N = N[3], corr_YXYX)
+out_3 <- TransPhi_Corr(DeltaTStar = DeltaT[3], DeltaT = 1, N = N[3], corr_YXYX = corr_YXYX)
 Phi_3 <- out_3$standPhi_DeltaTStar
 SigmaVAR_3 <- out_3$standSigmaVAR_DeltaTStar
 
@@ -411,7 +411,7 @@ out_CTmeta <- CTmeta(N, DeltaT, DeltaTStar, Phi, SigmaVAR)
 out_CTmeta$Overall_standPhi
 #
 # As a check, to see indeed that CTmeta works properly (where the resulting Phi is independent of the choise of N).
-TransPhi_Corr(DeltaTStar = 1, DeltaT = 1, N = 100, corr_YXYX)$standPhi_DeltaTStar
+TransPhi_Corr(DeltaTStar = 1, DeltaT = 1, N = 100, corr_YXYX = corr_YXYX)$standPhi_DeltaTStar
 # Note that is normally not a check you would do.
 
 }

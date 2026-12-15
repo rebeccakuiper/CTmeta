@@ -57,7 +57,7 @@ Below, one can find examples demonstrating the application of these functions.
 
 More details about the methods and derivations can be found in: 
 
-- Kuiper, R. M., and Hamaker, E.L. (unpublished). Correlated residuals in a VAR model: What they do (not) represent.
+- Kuiper, R. M. and Hamaker, E. L. (2025). Correlated Residuals in Lagged-Effects Models: What They (Do Not) Represent in the Case of a Continuous-Time Process. Multivariate Behavioral Research, 1–27. https://doi.org/10.1080/00273171.2025.2557274
 
 - Kuiper, R. M., & Ryan, O. (2020). Meta-analysis of Lagged Regression Models: A Continuous-time Approach. Structural Equation Modeling: A Multidisciplinary Journal, 27(3), 396-413. https://doi.org/10.1080/10705511.2019.1652613
 
@@ -133,7 +133,7 @@ StandPhi(N = NULL, Phi, SigmaVAR, ...)
 
 StandTransPhi(DeltaTStar, DeltaT = 1, N = NULL, Phi, SigmaVAR, ...)  
 
-TransPhi_Corr(DeltaTStar, DeltaT = 1, N = NULL, corr_YXYX, ...)  
+TransPhi_Corr(DeltaTStar, DeltaT = 1, N = NULL, corr_YXYX = corr_YXYX, ...)  
 
 VARparam(DeltaT = 1, Drift, Sigma, ...)
 
@@ -305,15 +305,25 @@ overallPhi <- out_CTmeta$Overall_standPhi
 # Make Phi-plot:
 Title <- as.list(expression(Phi(Delta[t])~plot), 
  "How do the overall lagged parameters vary as a function of the time interval")
-PhiPlot(DeltaTStar, overallPhi, Min = 0, Max = 40, Step = 0.5, Title = Title)
+```
+
+```{r, fig.cap='A PhiPlot based on the overall Phi matrix.'}
+# PhiPlot() draws the plot itself (base R graphics), so no plot() call is needed
+PhiPlot(DeltaTStar, overallPhi, 
+        Min = 0, Max = 40, Step = 0.5, Title = Title)
 ```
 
 ```{r}
 # Option 4: The function 'ggPhiPlot' can be used instead of 'PhiPlot'.
-phi_plot <- ggPhiPlot(DeltaTStar, overallPhi, 
+phi_ggplot <- ggPhiPlot(DeltaTStar, overallPhi, 
                       Min = 0, Max = 40, Step = 0.5, Title = Title)
-print(phi_plot$PhiPlot)
 ```
+```{r, fig.cap='Another PhiPlot based on the overall Phi matrix.'}
+plot(phi_ggplot$PhiPlot)
+```
+
+
+
 
 
 ### 1.2: Evaluate dominance of overall Phi using GORICA
@@ -368,17 +378,17 @@ DeltaTStar <- 1
 # standardized lagged relationships matrix for each of the 3 primary studies:
 
 # first study 
-out_1 <- TransPhi_Corr(DeltaTStar = DeltaT[1], DeltaT = 1, N = N[1], corr_YXYX) 
+out_1 <- TransPhi_Corr(DeltaTStar = DeltaT[1], DeltaT = 1, N = N[1], corr_YXYX = corr_YXYX) 
 Phi_1 <- out_1$standPhi_DeltaTStar 
 SigmaVAR_1 <- out_1$standSigmaVAR_DeltaTStar
 
 # second study 
-out_2 <- TransPhi_Corr(DeltaTStar = DeltaT[2], DeltaT = 1, N = N[2], corr_YXYX) 
+out_2 <- TransPhi_Corr(DeltaTStar = DeltaT[2], DeltaT = 1, N = N[2], corr_YXYX = corr_YXYX) 
 Phi_2 <- out_2$standPhi_DeltaTStar 
 SigmaVAR_2 <- out_2$standSigmaVAR_DeltaTStar
 
 # third study
-out_3 <- TransPhi_Corr(DeltaTStar = DeltaT[3], DeltaT = 1, N = N[3], corr_YXYX) 
+out_3 <- TransPhi_Corr(DeltaTStar = DeltaT[3], DeltaT = 1, N = N[3], corr_YXYX = corr_YXYX) 
 Phi_3 <- out_3$standPhi_DeltaTStar 
 SigmaVAR_3 <- out_3$standSigmaVAR_DeltaTStar
 

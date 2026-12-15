@@ -15,7 +15,11 @@ It also takes a fitted object from the classes "varest" (from the VAR() function
 \item{Drift}{Optional (either Phi or Drift). Matrix of size q times q of (un)standardized continuous-time lagged effects, called drift matrix. Note that Phi(DeltaT) = expm(Drift*DeltaT). By default, input for Phi is used; only when Phi = NULL, Drift will be used.}
 }
 \value{
-The output renders, per element (i,j), the time-interval for which Phi_ij reaches its minimum/maximum together with this minimum/maximum Phi_ij. Note that even though a matrix is presented, the elements in it refer to different time-intervals when DeltaT differs per element (see in examples below).
+The output renders, per element (i,j), the time-interval (DeltaT > 0) for which Phi_ij reaches a minimum/maximum together with this minimum/maximum Phi_ij. Note that even though a matrix is presented, the elements in it refer to different time-intervals when DeltaT differs per element (see in examples below).
+The minima and maxima are found by locating the sign changes of the derivative of Phi_ij(DeltaT) on a fine grid of DeltaT values (from a small positive value up to the time-interval at which Phi(DeltaT) is practically zero; see 'DeltaT_searched'), which are then solved exactly. In case of an oscillating process (i.e., complex eigenvalues of the drift matrix), Phi_ij(DeltaT) can have multiple minima and maxima.
+Per element, the minima/maxima are ordered by their size in absolute value: 'DeltaT_MinOrMaxPhi' and 'MinOrMaxPhi' give the overall (global) minimum or maximum of Phi_ij(DeltaT) for DeltaT > 0; 'DeltaT_MinOrMaxPhi_2' and 'MinOrMaxPhi_2' (and '_3') the second (and third) largest one (if present).
+An element is NA when Phi_ij(DeltaT) has no (or no second/third) minimum or maximum for DeltaT > 0 (e.g., when it decreases or increases monotonically).
+'NrMinOrMax' gives the number of minima and maxima found per element, and 'AllMinOrMax' lists all of them (per element, ordered by DeltaT).
 }
 \description{
 Time-interval (DeltaT) for which Phi_ij(DeltaT) reaches its minimum or maximum (together with that minimum or maximum). The interactive web application 'Phi-and-Psi-Plots and Find DeltaT' also contains this functionality, you can find it on my website: \url{https://www.uu.nl/staff/RMKuiper/Websites\%20\%2F\%20Shiny\%20apps}.
@@ -54,8 +58,8 @@ PhiPlot(DeltaT, Phi)
 # or:
 ggPhiPlot(DeltaT, Phi)
 
-# Often there is a minimum and a maximum, the function can give this by
-# calculating the optimum from three different starting points.
+# In case of an oscillating process, there can be multiple minima and maxima;
+# the output gives the three largest ones (in absolute value) per element and lists all of them in 'AllMinOrMax'.
 
 
 

@@ -26,6 +26,7 @@
 #' ##################################################################################################
 #' # Input needed in examples below with q=2 variables.
 #' # I will use the example matrices stored in the package:
+#' DeltaT <- 1
 #' Phi <- myPhi[1:2, 1:2] # = Phi(1), that is, Phi when DeltaT = 1
 #' q <- dim(Phi)[1]
 #' #SigmaVAR <- diag(q) # Then, DeltaT_diag = 1 (since, implicitly, DeltaT = 1)
@@ -64,7 +65,7 @@
 #'
 #'
 #' ## Example 3 ##
-#' Here, there exists a DeltaT_diag unequal to 0 (DeltaT_diag = 0.3565)
+#' # Here, there exists a DeltaT_diag unequal to 0 (DeltaT_diag = 0.3565)
 #'
 #' q <- 2
 #' Phi_2 <- matrix(c(0.5543025, 0.2547274,

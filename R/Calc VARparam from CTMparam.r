@@ -168,7 +168,11 @@ if(q == 1){
 # Stable process info
 Decomp_ParamVAR <- eigen(ParamVAR, symmetric=F)
 Eigen_ParamVAR <- Decomp_ParamVAR$val
-Eigen_ParamCTM <- diag(eigen(B)$val) # = -log(Eigen_ParamVAR) / DeltaT
+# Note: eigen(B)$val is used as a vector here; previously it was turned into a diagonal matrix
+# (diag(eigen(B)$val)), whose off-diagonal zeros made the check all(Re(Eigen_ParamCTM) > 0) below
+# always FALSE for q > 1 (so StableProcess was FALSE, also for stable processes), and which made the
+# output 'eigenvalueDrift' a matrix instead of a vector (as in CTMparam()).
+Eigen_ParamCTM <- eigen(as.matrix(B))$val # = -log(Eigen_ParamVAR) / DeltaT
 StableProcess <- FALSE
 if(all(Re(Eigen_ParamCTM) > 0)){
   if(all(abs(Eigen_ParamVAR) < 1)){

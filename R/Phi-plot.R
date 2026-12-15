@@ -528,10 +528,13 @@ PhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR = 
           if(WhichElements[j,i] == 1){
             teller <- teller + 1
             maxDT <- Max_DeltaT[j,i]
-            segments(x0=maxDT, y0=0, x1=maxDT, y1=Phi_MinMax[j,i],
-                     col=Col[teller], lwd=LWD_0, lty=Lty[teller])
+            # (Elements without a minimum/maximum for DeltaT > 0 are NA in the output of MaxDeltaT() and are skipped.)
+            if(!is.na(maxDT)){
+              segments(x0=maxDT, y0=0, x1=maxDT, y1=Phi_MinMax[j,i],
+                       col=Col[teller], lwd=LWD_0, lty=Lty[teller])
+            }
             #
-            if(maxDT >= Min & maxDT <= Max){
+            if(!is.na(maxDT) && maxDT >= Min & maxDT <= Max){
               axis_x <- c(axis_x, round(maxDT,2))
               axis_y <- c(axis_y, round(Phi_MinMax[j,i],2))
             }
@@ -642,13 +645,22 @@ PhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR = 
          sub = mtext(side=3, line=c(1,0), adj=0, c(as.expression(Title_2_N2), as.expression(Title_3_N2)))
     )
     #
+    # Point symbols: the line types (Lty) are used as symbols when they are integers.
+    # Bug fix: for q > 3 the default line types are character strings ("solid", "12", "13", ...), which are
+    # valid line types but not valid point symbols; then each distinct line type gets its own integer symbol
+    # (so that Phi_ij and Phi_ji again get the same symbol, as they get the same line type).
+    if(is.numeric(Lty)){
+      Pch <- Lty
+    }else{
+      Pch <- ((match(Lty, unique(Lty)) - 1) %% 25) + 1
+    }
     teller <- 0
     for(j in 1:q){
       for(i in 1:q){
         if(WhichElements[j,i] == 1){
           teller <- teller + 1
           #points(y=PhiDeltaTs_N[j,i,], x=DeltaTs, col=Col[Which[teller]], lwd=LWD_P, pch=Lty[Which[teller]])
-          points(y=PhiDeltaTs_N[j,i,], x=DeltaTs, col=Col[teller], lwd=LWD_P, pch=Lty[teller])
+          points(y=PhiDeltaTs_N[j,i,], x=DeltaTs, col=Col[teller], lwd=LWD_P, pch=Pch[teller])
         }
       }
     }
@@ -670,7 +682,7 @@ PhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR = 
     legend("center",
            legend = legendT, cex=CEX,
            bty = "n",
-           pch=Lty, # gives the legend appropriate symbols (lines)
+           pch=Pch, # gives the legend the appropriate point symbols
            #lwd=LWD_P,
            col=Col # gives the legend lines the correct color and width
     )

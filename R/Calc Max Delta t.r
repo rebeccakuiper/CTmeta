@@ -7,10 +7,14 @@
 #' It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the (standardized) Drift matrix is calculated/extracted.
 #' @param Drift Optional (either Phi or Drift). Matrix of size q times q of (un)standardized continuous-time lagged effects, called drift matrix. Note that Phi(DeltaT) = expm(Drift*DeltaT). By default, input for Phi is used; only when Phi = NULL, Drift will be used.
 #'
-#' @return The output renders, per element (i,j), the time-interval for which Phi_ij reaches its minimum/maximum together with this minimum/maximum Phi_ij. Note that even though a matrix is presented, the elements in it refer to different time-intervals when DeltaT differs per element (see in examples below).
+#' @return The output renders, per element (i,j), the time-interval (DeltaT > 0) for which Phi_ij reaches a minimum/maximum together with this minimum/maximum Phi_ij. Note that even though a matrix is presented, the elements in it refer to different time-intervals when DeltaT differs per element (see in examples below).
+#' The minima and maxima are found by locating the sign changes of the derivative of Phi_ij(DeltaT) on a fine grid of DeltaT values (from a small positive value up to the time-interval at which Phi(DeltaT) is practically zero; see 'DeltaT_searched'), which are then solved exactly. In case of an oscillating process (i.e., complex eigenvalues of the drift matrix), Phi_ij(DeltaT) can have multiple minima and maxima.
+#' Per element, the minima/maxima are ordered by their size in absolute value: 'DeltaT_MinOrMaxPhi' and 'MinOrMaxPhi' give the overall (global) minimum or maximum of Phi_ij(DeltaT) for DeltaT > 0; 'DeltaT_MinOrMaxPhi_2' and 'MinOrMaxPhi_2' (and '_3') the second (and third) largest one (if present).
+#' An element is NA when Phi_ij(DeltaT) has no (or no second/third) minimum or maximum for DeltaT > 0 (e.g., when it decreases or increases monotonically).
+#' 'NrMinOrMax' gives the number of minima and maxima found per element, and 'AllMinOrMax' lists all of them (per element, ordered by DeltaT).
 #' @author Rebecca M. Kuiper
 #' @importFrom expm expm
-#' @importFrom nleqslv nleqslv
+#' @importFrom stats uniroot
 #' @export
 #' @examples
 #'
@@ -46,8 +50,8 @@
 #' # or:
 #' ggPhiPlot(DeltaT, Phi)
 #'
-#' # Often there is a minimum and a maximum, the function can give this by
-#' # calculating the optimum from three different starting points.
+#' # In case of an oscillating process, there can be multiple minima and maxima;
+#' # the output gives the three largest ones (in absolute value) per element and lists all of them in 'AllMinOrMax'.
 #'
 #'
 #'
@@ -138,198 +142,77 @@ MaxDeltaT <- function(DeltaT = 1, Phi = NULL, Drift = NULL) {
   }
 
 
-  message <- "There is a DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum."
+  # Search range and grid for DeltaT > 0.
+  # Phi_ij(DeltaT) = [expm(-B*DeltaT)]_ij reaches a minimum or maximum where its derivative,
+  # d Phi_ij(DeltaT) / d DeltaT = [-B %*% expm(-B*DeltaT)]_ij, changes sign.
+  # (Previously, nleqslv() was used from three starting values. In case of complex eigenvalues
+  # (i.e., an oscillating process) this could miss the relevant minimum/maximum or render a negative DeltaT.
+  # Now, the sign changes of the derivative are located on a fine grid of DeltaT values,
+  # and each of them is then solved exactly with uniroot().)
+  B <- as.matrix(B)
+  EV_B <- eigen(B)$values
+  if(all(Re(EV_B) > 0)){
+    # Stable process: after 10 'time constants' of the slowest component, Phi(DeltaT) is practically zero.
+    DeltaT_upper <- 10 / min(Re(EV_B))
+  }else{
+    # Not a stable process: search a fixed range.
+    DeltaT_upper <- 50 * DeltaT
+  }
+  step <- DeltaT_upper / 5000
+  if(any(abs(Im(EV_B)) > 1e-10)){
+    # Oscillating process: at least 100 grid points per period.
+    step <- min(step, (2*base::pi / max(abs(Im(EV_B)))) / 100)
+  }
+  DeltaTs_grid <- seq(step, DeltaT_upper, by = step)
+  nr_grid <- length(DeltaTs_grid)
+  # Derivative of Phi(DeltaT) for all grid points
+  dPhi_grid <- array(NA, dim = c(q, q, nr_grid))
+  for(k in 1:nr_grid){
+    dPhi_grid[, , k] <- -B %*% expm(-B * DeltaTs_grid[k])
+  }
 
-
-  SolveForMaxDelta_ij_fie <- function(q, B, i, j) {
-    function(x) {
-      y <- numeric(1)
-      y <- -((-B) %*% expm(-B*x))[i,j]
+  # Find all minima and maxima per element
+  AllOptima <- data.frame(i = integer(0), j = integer(0), DeltaT = numeric(0), Phi_ij = numeric(0))
+  for(i in 1:q){
+    for(j in 1:q){
+      d_ij <- dPhi_grid[i, j, ]
+      roots_ij <- numeric(0)
+      for(k in 1:(nr_grid-1)){
+        if(d_ij[k] == 0 && (k == 1 || d_ij[k-1] != 0)){
+          roots_ij <- c(roots_ij, DeltaTs_grid[k])
+        }else if(d_ij[k] * d_ij[k+1] < 0){
+          f_ij <- function(x) (-B %*% expm(-B * x))[i, j]
+          roots_ij <- c(roots_ij, uniroot(f_ij, c(DeltaTs_grid[k], DeltaTs_grid[k+1]), tol = 1e-12)$root)
+        }
+      }
+      if(length(roots_ij) > 0){
+        Phi_roots_ij <- sapply(roots_ij, function(x) expm(-B * x)[i, j])
+        AllOptima <- rbind(AllOptima, data.frame(i = i, j = j, DeltaT = roots_ij, Phi_ij = Phi_roots_ij))
+      }
     }
   }
 
-  MaxDeltaT_mx <- matrix(NA, nrow = q, ncol = q)
-  # If single i and j
-  #i <- 1
-  #j <- 2
-  # If loop
+  # Per element: the minima/maxima ordered by their size in absolute value,
+  # so that the first one is the overall (global) minimum or maximum of Phi_ij(DeltaT) for DeltaT > 0.
+  MaxDeltaT_mx <- Phi_MaxDeltaT_mx <- matrix(NA, nrow = q, ncol = q)
+  MaxDeltaT_mx_2 <- Phi_MaxDeltaT_mx_2 <- matrix(NA, nrow = q, ncol = q)
+  MaxDeltaT_mx_3 <- Phi_MaxDeltaT_mx_3 <- matrix(NA, nrow = q, ncol = q)
+  NrOptima <- matrix(0, nrow = q, ncol = q)
   for(i in 1:q){
     for(j in 1:q){
-      #
-      SolveForMaxDelta_ij <- SolveForMaxDelta_ij_fie(q, B, i, j)
-      #
-      #
-      xstart_ij <- 0
-      fstart_ij <- SolveForMaxDelta_ij(xstart_ij)
-      #fstart_ij
-      # Check
-      if(all(is.nan(fstart_ij) == FALSE) == FALSE){
-        ("There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum!")
-        message <- "There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum."
+      opt_ij <- AllOptima[AllOptima$i == i & AllOptima$j == j, ]
+      NrOptima[i, j] <- nrow(opt_ij)
+      if(nrow(opt_ij) > 0){
+        opt_ij <- opt_ij[order(abs(opt_ij$Phi_ij), decreasing = TRUE), ]
+        MaxDeltaT_mx[i, j] <- opt_ij$DeltaT[1]; Phi_MaxDeltaT_mx[i, j] <- opt_ij$Phi_ij[1]
+        if(nrow(opt_ij) > 1){ MaxDeltaT_mx_2[i, j] <- opt_ij$DeltaT[2]; Phi_MaxDeltaT_mx_2[i, j] <- opt_ij$Phi_ij[2] }
+        if(nrow(opt_ij) > 2){ MaxDeltaT_mx_3[i, j] <- opt_ij$DeltaT[3]; Phi_MaxDeltaT_mx_3[i, j] <- opt_ij$Phi_ij[3] }
       }
-      #
-      #
-      #
-      sol_ij <- nleqslv(xstart_ij, SolveForMaxDelta_ij, control=list(btol=.0000001, allowSingular = TRUE)) #, method="Newton")
-      MaxDeltaT_ij <- sol_ij$x
-      #MaxDeltaT_ij
-      # Function terminated if sol$termcd does not equal 1 (and 1 is "Function criterion is near zero. Convergence of function values has been achieved.")
-      sol_ij$message
-      sol_ij$fvec
-      if(sol_ij$termcd != 1){
-        cat("The nleqslv-function terminated.")
-        cat("Hence, there is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum.")
-        message <- "There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum."
-        #stop(message)
-      }
-      #
-      #
-      MaxDeltaT_mx[i,j] <- MaxDeltaT_ij
-    } #end loop j
-  } #end loop i
-
-  ## For a single i and j
-  #MaxDeltaT_ij
-  #cat("Phi(Max DeltaT)_ij = ")
-  #cat((expm(-B*MaxDeltaT_mx[i,j]))[i,j])
-  #cat("Check on zero for 1st order deriv = ")
-  #cat((B %*% expm(-B*MaxDeltaT_mx[i,j]))[i,j])
-  #cat("")
-
-  # If loop is in place
-  #MaxDeltaT_mx
-  Phi_MaxDeltaT_mx <- matrix(NA, nrow = q, ncol = q)
-  for(i in 1:q){
-    for(j in 1:q){
-      Phi_MaxDeltaT_mx[i,j] <- (expm(-B*MaxDeltaT_mx[i,j]))[i,j]
-      #cat("Phi(Max DeltaT)_ij = ")
-      #cat((expm(-B*MaxDeltaT_mx[i,j]))[i,j])
-      #cat("Check on zero for 1st order deriv = ")
-      #cat((B %*% expm(-B*MaxDeltaT_mx[i,j]))[i,j])
-      #cat("")
     }
   }
-
-
-  ####
-
-  # Check Second optimum
-
-  MaxDeltaT_mx_2 <- matrix(NA, nrow = q, ncol = q)
-  # If single i and j
-  #i <- 1
-  #j <- 2
-  # If loop
-  for(i in 1:q){
-    for(j in 1:q){
-      #
-      SolveForMaxDelta_ij <- SolveForMaxDelta_ij_fie(q, B, i, j)
-      #
-      #
-      xstart_ij <- max(MaxDeltaT_mx)
-      fstart_ij <- SolveForMaxDelta_ij(xstart_ij)
-      #fstart_ij
-      # Check
-      if(all(is.nan(fstart_ij) == FALSE) == FALSE){
-        ("There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum!")
-        message <- "There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum."
-      }
-      #
-      #
-      #
-      sol_ij <- nleqslv(xstart_ij, SolveForMaxDelta_ij, control=list(btol=.0000001, allowSingular = TRUE)) #, method="Newton")
-      MaxDeltaT_ij <- sol_ij$x
-      #MaxDeltaT_ij
-      # Function terminated if sol$termcd does not equal 1 (and 1 is "Function criterion is near zero. Convergence of function values has been achieved.")
-      sol_ij$message
-      sol_ij$fvec
-      if(sol_ij$termcd != 1){
-        cat("The nleqslv-function terminated.")
-        cat("Hence, there is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum.")
-        message <- "There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum."
-        #stop(message)
-      }
-      #
-      #
-      MaxDeltaT_mx_2[i,j] <- MaxDeltaT_ij
-    } #end loop j
-  } #end loop i
-  #
-  #MaxDeltaT_mx_2
-  Phi_MaxDeltaT_mx_2 <- matrix(NA, nrow = q, ncol = q)
-  for(i in 1:q){
-    for(j in 1:q){
-      Phi_MaxDeltaT_mx_2[i,j] <- (expm(-B*MaxDeltaT_mx_2[i,j]))[i,j]
-    }
-  }
-
-  #MaxDeltaT_mx
-  #MaxDeltaT_mx_2
-  #
-  Phi_MaxDeltaT_mx
-  Phi_MaxDeltaT_mx_2
-
-
-  ####
-
-  # Check Third optimum
-
-  MaxDeltaT_mx_3 <- matrix(NA, nrow = q, ncol = q)
-  # If single i and j
-  #i <- 1
-  #j <- 2
-  # If loop
-  for(i in 1:q){
-    for(j in 1:q){
-      #
-      SolveForMaxDelta_ij <- SolveForMaxDelta_ij_fie(q, B, i, j)
-      #
-      #
-      xstart_ij <- max(MaxDeltaT_mx_2)
-      fstart_ij <- SolveForMaxDelta_ij(xstart_ij)
-      #fstart_ij
-      # Check
-      if(all(is.nan(fstart_ij) == FALSE) == FALSE){
-        ("There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum!")
-        message <- "There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum."
-      }
-      #
-      #
-      #
-      sol_ij <- nleqslv(xstart_ij, SolveForMaxDelta_ij, control=list(btol=.0000001, allowSingular = TRUE)) #, method="Newton")
-      MaxDeltaT_ij <- sol_ij$x
-      #MaxDeltaT_ij
-      # Function terminated if sol$termcd does not equal 1 (and 1 is "Function criterion is near zero. Convergence of function values has been achieved.")
-      sol_ij$message
-      sol_ij$fvec
-      if(sol_ij$termcd != 1){
-        cat("The nleqslv-function terminated.")
-        cat("Hence, there is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum.")
-        message <- "There is no DeltaT such that the Phi(DeltaT) functions reach a minimum or maximum."
-        #stop(message)
-      }
-      #
-      #
-      MaxDeltaT_mx_3[i,j] <- MaxDeltaT_ij
-    } #end loop j
-  } #end loop i
-  #
-  #MaxDeltaT_mx_3
-  Phi_MaxDeltaT_mx_3 <- matrix(NA, nrow = q, ncol = q)
-  for(i in 1:q){
-    for(j in 1:q){
-      Phi_MaxDeltaT_mx_3[i,j] <- (expm(-B*MaxDeltaT_mx_3[i,j]))[i,j]
-    }
-  }
-
-  #MaxDeltaT_mx
-  #MaxDeltaT_mx_2
-  #MaxDeltaT_mx_3
-  #
-  Phi_MaxDeltaT_mx
-  Phi_MaxDeltaT_mx_2
-  Phi_MaxDeltaT_mx_3
-
+  # All minima and maxima, ordered per element by DeltaT
+  AllOptima <- AllOptima[order(AllOptima$i, AllOptima$j, AllOptima$DeltaT), ]
+  rownames(AllOptima) <- NULL
 
 
   ############################################################################################################
@@ -343,21 +226,15 @@ MaxDeltaT <- function(DeltaT = 1, Phi = NULL, Drift = NULL) {
                   DeltaT_MinOrMaxPhi_2 = MaxDeltaT_mx_2,
                   MinOrMaxPhi_2 = Phi_MaxDeltaT_mx_2,
                   DeltaT_MinOrMaxPhi_3 = MaxDeltaT_mx_3,
-                  MinOrMaxPhi_3 = Phi_MaxDeltaT_mx_3
+                  MinOrMaxPhi_3 = Phi_MaxDeltaT_mx_3,
+                  NrMinOrMax = NrOptima,
+                  AllMinOrMax = AllOptima,
+                  DeltaT_searched = c(from = step, to = DeltaT_upper)
     )
     return(final)
 
   }else{
     return(ErrorMessage)
   }
-
-
-  # Now, only return ErrorMessage if error,
-  # then if no error, then hopefully object$ErrorMessage = NULL.
-  # If not, then look into:
-  # if (is.null(ErrorMessage)) invisible(ErrorMessage) else ErrorMessage
-  # of:
-  # Use get("z", inherits = FALSE) to look for z only in the current environment or check whether it exists exists("z", inherits = FALSE) in the current environment only.
-  # Another possibility is to always give z a value:
 
 }

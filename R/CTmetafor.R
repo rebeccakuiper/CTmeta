@@ -1707,7 +1707,7 @@ forest.CTmetafor <- function(x, ..., elliptical_IC = FALSE) {
 #' @param ... Passed straight through to metafor::forest() (e.g. to override header/xlab/refline).
 #' @param header Left/right header text above the plot. Defaults to "Parameter" on the left (rather
 #' than metafor's own default of "Study", which doesn't apply here -- each row is a pooled Phi
-#' element/parameter, not a study) and metafor's own default ("Estimate [95% CI]") on the right.
+#' element/parameter, not a study) and metafor's own default ("Estimate [95\% CI]") on the right.
 #' @param xlab x-axis label below the plot. Defaults to "" (blank): metafor's own default
 #' ("Observed Outcome") describes a per-study raw effect size, which isn't what's plotted here --
 #' each row is already CTmetafor's own pooled estimate with its elliptical/multivariate CI, not an

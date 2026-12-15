@@ -17,7 +17,7 @@
 #' @param Labels Optional. Vector with (character) labels of the lines to be plotted. The length of this vector equals the number of 1s in WhichElements (or equals q*q). By default, Labels = NULL, which renders labels with Greek letter of Phi (as a function of the time-interval) together with the indices (of outcome and predictor variables).
 #' @param Col Optional. Vector with color values (integers) of the lines to be plotted. The length of this vector equals the number of 1s in WhichElements (or equals q*q). By default, Col = NULL, which renders the same color for effects that belong to the same outcome variable (i.e. a row in the Drift matrix). See \url{https://www.statmethods.net/advgraphs/parameters.html} for more information about the values.
 #' @param Lty Optional. Vector with line type values (integers) of the lines to be plotted. The length of this vector equals the number of 1s in WhichElements (or equals q*q). By default, Lty = NULL, which renders solid lines for the autoregressive effects and the same type of dashed line for reciprocal effects (i.e., same type for Phi_ij as for Phi_ji). See \url{https://www.statmethods.net/advgraphs/parameters.html} for more information about the values.
-#' @param Title Optional. A character or a list consisting of maximum 2 character-strings or 'expression' class objects that together represent the title of the Phi-plot. By default, Title = NULL, then the following code will be used for the title: as.list(expression(Phi(Delta[t])~plot), "How do the lagged parameters vary \n as a function of the time-interval")). Note that the default 2-items list will result in 3 lines because of the use of '\n'.
+#' @param Title Optional. A character or a list consisting of maximum 2 character-strings or 'expression' class objects that together represent the title of the Phi-plot. By default, Title = NULL, then the following code will be used for the title: as.list(expression(Phi(Delta[t])~plot), "How do the lagged parameters vary \\n as a function of the time-interval")). Note that the default 2-items list will result in 3 lines because of the use of '\\n'.
 #' @param MaxMinPhi Work in progress, is available in PhiPlot(). Optional. An indicator (TRUE/FALSE) whether vertical lines for the optimum (maximum or minimum) should be added to the plot (TRUE) or not (FALSE). These values are obtained by the function MaxDeltaT(). By default, MaxMinPhi = FALSE; hence, by default, no vertical lines are added.
 #'
 #' @return This function returns a Phi-plot for a range of time intervals.
@@ -26,6 +26,7 @@
 #' @importFrom purrr map
 #' @importFrom ggplot2 ggplot
 #' @importFrom ggpubr ggarrange
+#' @importFrom ggtext element_markdown
 #' @import dplyr
 #' @export
 #' @examples
@@ -509,10 +510,12 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
      Max_DeltaT <- t(MaxD$DeltaT_MinOrMaxPhi)[t(WhichTF)]
      Phi_MinMax <- t(MaxD$MinOrMaxPhi)[t(WhichTF)]
      # Select the one in plot range
-     Max_DeltaT_range <- Max_DeltaT[Max_DeltaT > Min & Max_DeltaT <= Max]
-     Phi_MinMax_range <- Phi_MinMax[Max_DeltaT > Min & Max_DeltaT <= Max]
-     Lty_range <- Lty[Max_DeltaT > Min & Max_DeltaT <= Max]
-     Col_range <- Col[Max_DeltaT > Min & Max_DeltaT <= Max]
+     # (Elements without a minimum/maximum for DeltaT > 0 are NA in the output of MaxDeltaT() and are skipped.)
+     InRange <- !is.na(Max_DeltaT) & Max_DeltaT > Min & Max_DeltaT <= Max
+     Max_DeltaT_range <- Max_DeltaT[InRange]
+     Phi_MinMax_range <- Phi_MinMax[InRange]
+     Lty_range <- Lty[InRange]
+     Col_range <- Col[InRange]
      #
      segment_data = data.frame(
        x = Max_DeltaT_range,
@@ -650,10 +653,19 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
       #Plot_2
     }
 
+    # Point shapes for the scatter plot: the line types (Lty) are used as shapes when they are integers.
+    # Bug fix: for q > 3 the default line types are character strings ("solid", "12", "13", ...), which are
+    # valid line types but not valid point shapes; then each distinct line type is mapped to its own
+    # integer shape (so that Phi_ij and Phi_ji again get the same shape, as they get the same line type).
+    if(is.numeric(Lty)){
+      Shape <- Lty
+    }else{
+      Shape <- ((match(Lty, unique(Lty)) - 1) %% 25) + 1
+    }
     Plot_3 <- ggplot(PhiDeltaTsDF_4, aes(DeltaTs, Values, color = Labels, shape = Labels)) +
     geom_point(show.legend = ) +
     geom_abline(intercept = 0, slope = 0, alpha = .5) +
-    scale_shape_manual(name = " ", values = Lty, labels = legendT) +
+    scale_shape_manual(name = " ", values = Shape, labels = legendT) +
     scale_color_manual(name = " ", values = Col, labels = legendT) +
     ylab(Ylab) +
     xlab(Xlab) +

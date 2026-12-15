@@ -15,15 +15,19 @@ Depends: R (>= 3.5.1),
 	fastDummies,
 	ggplot2,
 	ggpubr,
+	ggtext,
 	jtools,
 	metafor,
 	nleqslv,
-	purrr	
+	purrr
 License: GPL-3
 Encoding: UTF-8
 LazyData: true
 Suggests: 
     knitr,
-    rmarkdown
+    rmarkdown,
+    ragg,
+    vars,
+    restriktor
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.0.0
