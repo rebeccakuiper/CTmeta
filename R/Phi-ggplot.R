@@ -418,7 +418,7 @@ ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR 
 ###############################################################################################
 
 
-  while (!is.null(dev.list()))  dev.off()  # to reset the graphics pars to defaults
+  # (No longer closing all graphics devices here: that is not needed for a ggplot and it also closed the device that, e.g., Shiny or R Markdown draws in)
 
 
   # There are TWO independent reasons the drift matrix Drift is not the only real matrix that

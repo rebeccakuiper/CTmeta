@@ -459,7 +459,8 @@ SigmaVARPlot <- function(DeltaT = 1, Phi = NULL, SigmaVAR = NULL, Drift = NULL, 
 
 
   if(any(is.complex(eigen(Drift)$val))){
-    while (!is.null(dev.list()))  dev.off()  # to reset the graphics pars to defaults
+    op_all <- par(no.readonly = TRUE); on.exit(par(op_all), add = TRUE) # restore the user's graphics parameters on exit
+    par(mar = c(5.1, 4.1, 4.1, 2.1)) # reset the margins to their defaults (instead of closing all graphics devices, which also closed the device that, e.g., Shiny or R Markdown draws in)
     # Multiple solutions, then 2x2 plots
     op <- par(mfrow=c(2,2))
     complex <- TRUE
@@ -470,7 +471,8 @@ SigmaVARPlot <- function(DeltaT = 1, Phi = NULL, SigmaVAR = NULL, Drift = NULL, 
     op <- par(mfrow=c(1,1))
     complex <- FALSE
     #
-    while (!is.null(dev.list()))  dev.off()  # to reset the graphics pars to defaults
+    op_all <- par(no.readonly = TRUE); on.exit(par(op_all), add = TRUE) # restore the user's graphics parameters on exit
+    par(mar = c(5.1, 4.1, 4.1, 2.1)) # reset the margins to their defaults (instead of closing all graphics devices, which also closed the device that, e.g., Shiny or R Markdown draws in)
     par(mar=c(par('mar')[1:3], 0)) # optional, removes extraneous right inner margin space
     plot.new()
     l <- legend(0, 0,

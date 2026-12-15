@@ -477,7 +477,7 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
   # Plot
   ################################################################################################
 
-  while (!is.null(dev.list()))  dev.off()  # to reset the graphics pars to defaults, as in ggPhiPlot()
+  # (No longer closing all graphics devices here: that is not needed for a ggplot and it also closed the device that, e.g., Shiny or R Markdown draws in)
 
   StandPhiPlot <- StandPhiPlot_base +
     ggtitle(as.expression(Title_1),
