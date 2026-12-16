@@ -4,13 +4,20 @@
 \alias{StandPhi}
 \title{Calculate standardized lagged effects matrix and accompanying matrices}
 \usage{
-StandPhi(N = NULL, Phi, SigmaVAR = NULL, Gamma = NULL, alpha = 0.05)
+StandPhi(
+  N = NULL,
+  Phi,
+  SigmaVAR = NULL,
+  Gamma = NULL,
+  alpha = 0.05,
+  DeltaT = 1
+)
 }
 \arguments{
 \item{N}{Optional. Number of persons (panel data) or number of measurement occasions - 1 (time series data). This is used in determining the covariance matrix of the vectorized standardized lagged effects. By default, N = NULL.}
 
 \item{Phi}{(Un)standardized lagged effects matrix. If necessary, it is standardized and for the standardized and vectorized Phi the covariance matrix is determined.
-It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the Phi, SigmaVAR, and Gamma matrices are calculated/extracted.}
+It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used), "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX), "varest" of order 1 (from VAR(..., p = 1) in the vars package), and "Arima" of an AR(1) model (from arima(..., order = c(1, 0, 0)) in the stats package). Since a VAR(p) model with p > 1 and other ARIMA models do not correspond to a first-order continuous-time model, an error is given for those; see example below. From such an object, the Phi, SigmaVAR, and Gamma matrices are calculated/extracted.}
 
 \item{SigmaVAR}{Residual covariance matrix of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.}
 
@@ -18,6 +25,8 @@ It also takes a fitted object from the classes "varest" (from the VAR() function
 Note that if Phi and SigmaVAR are known, Gamma can be calculated; hence, only SigmaVAR or Gamma is needed as input (if only Gamma, then use 'Gamma = Gamma' or set SigmaVAR to NULL, see examples below).}
 
 \item{alpha}{Optional. The alpha level in determining the (1-alpha)*100\% CI. By default, alpha is set to 0.05, resulting in a 95\% CI.}
+
+\item{DeltaT}{Optional. Only used when Phi is a fitted object from the class "ctStanFit" (ctsem): then, the (standardized) lagged effects Phi(DeltaT) for this time-interval are calculated from the drift and diffusion matrices. By default, DeltaT = 1. For all other input, Phi itself is used (and DeltaT is ignored).}
 }
 \value{
 This function returns the vectorized standardized lagged effects and - if N is part of input - their covariance matrix and the corresponding elliptical/multivariate 95\% CI.

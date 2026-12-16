@@ -32,7 +32,7 @@
 #'
 #' @param DeltaT Optional. The time interval used for the (un)standardized input matrices. By default, DeltaT = 1.
 #' @param Phi Optional (either Phi or Drift; used together with SigmaVAR). Matrix of size q times q of (un)standardized lagged effects.
-#' It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see ggPhiPlot() for an example of such usage.
+#' It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used), "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX), "varest" of order 1 (from VAR(..., p = 1) in the vars package), and "Arima" of an AR(1) model (from arima(..., order = c(1, 0, 0)) in the stats package). Since a VAR(p) model with p > 1 and other ARIMA models do not correspond to a first-order continuous-time model, an error is given for those; see ggPhiPlot() for an example of such usage.
 #' @param Drift Optional (either Phi or Drift; used together with Gamma or Sigma). Underlying continuous-time lagged effects matrix (i.e., Drift matrix) of the discrete-time lagged effects matrix Phi(DeltaT).
 #' @param SigmaVAR Optional (needed together with Phi). Residual covariance matrix of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
 #' @param Sigma Optional (either Sigma or Gamma; used together with Drift). Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix.
@@ -83,6 +83,22 @@ ggPhiPlot_CI <- function(DeltaT = 1, Phi = NULL, Drift = NULL, SigmaVAR = NULL, 
                           N, alpha = 0.05, Min = 0, Max = 10, Step = 0.1,
                           DiagYaxis = c(-0.2, 1), offDiagYaxis = c(-0.5, 0.5),
                           CItransparency = 0.15, ShowDrift = TRUE, Title = NULL) {
+
+  # A single number (q = 1) is also allowed as input for a matrix; it is turned into a 1 x 1 matrix:
+  if(!missing(Phi)) Phi <- .Scalar2Matrix(Phi)
+  if(!missing(Drift)) Drift <- .Scalar2Matrix(Drift)
+  if(!missing(SigmaVAR)) SigmaVAR <- .Scalar2Matrix(SigmaVAR)
+  if(!missing(Sigma)) Sigma <- .Scalar2Matrix(Sigma)
+  if(!missing(Gamma)) Gamma <- .Scalar2Matrix(Gamma)
+
+  # Fitted object as input (ctStanFit, varest of order 1, or Arima AR(1)); see .FromFittedObject():
+  if(.IsFittedObject(Phi)){
+    .fo <- .FromFittedObject(Phi)
+    Phi <- .fo$Phi
+    if(is.null(Drift)) Drift <- .fo$Drift
+    if(is.null(SigmaVAR)) SigmaVAR <- .fo$SigmaVAR
+    if(is.null(Sigma)) Sigma <- .fo$Sigma
+  }
 
   # Checks (same style/messages as ggPhiPlot(), see Phi-ggplot.R):
   if(length(DeltaT) != 1){

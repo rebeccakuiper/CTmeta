@@ -8,7 +8,7 @@ Gamma.fromCTM(Drift, Sigma)
 }
 \arguments{
 \item{Drift}{(Un)standardized lagged effects matrix of the first-order continuous-time (CT-VAR(1)) model.
-It also takes a fitted object from the class "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the Drift and Sigma matrices are extracted.}
+It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used) and "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX); see example below. From such an object, the Drift and Sigma matrices are extracted.}
 
 \item{Sigma}{Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix.}
 }

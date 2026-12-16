@@ -28,6 +28,7 @@ Suggests:
     rmarkdown,
     ragg,
     vars,
-    restriktor
+    restriktor,
+    ctsem
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.0.0

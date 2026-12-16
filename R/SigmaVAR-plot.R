@@ -4,7 +4,7 @@
 #'
 #' @param DeltaT Optional. The time interval used. By default, DeltaT = 1.
 #' @param Phi Matrix of size q times q of (un)standardized lagged effects of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
-#' It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the (standardized) Phi/Drift and SigmaVAR/Sigma matrices are calculated/extracted.
+#' It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used), "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX), "varest" of order 1 (from VAR(..., p = 1) in the vars package), and "Arima" of an AR(1) model (from arima(..., order = c(1, 0, 0)) in the stats package). Since a VAR(p) model with p > 1 and other ARIMA models do not correspond to a first-order continuous-time model, an error is given for those; see example below. From such an object, the (standardized) Phi/Drift and SigmaVAR/Sigma matrices are calculated/extracted.
 #' @param SigmaVAR Residual covariance matrix of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
 #' @param Drift Optional (either Phi or Drift). Underling first-order continuous-time lagged effects matrix (i.e., Drift matrix) of the discrete-time lagged effects matrix Phi(DeltaT).
 #' @param Sigma Optional (either SigmaVAR, Sigma, or Gamma). Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix.
@@ -99,6 +99,22 @@
 
 
 SigmaVARPlot <- function(DeltaT = 1, Phi = NULL, SigmaVAR = NULL, Drift = NULL, Sigma = NULL, Gamma = NULL, AddGamma = 1, Stand = 0, Min = 0, Max = 10, Step = 0.05, WhichElements = NULL, Labels = NULL, Col = NULL, Lty = NULL, Title = NULL, Diag = FALSE) {
+
+  # A single number (q = 1) is also allowed as input for a matrix; it is turned into a 1 x 1 matrix:
+  if(!missing(Phi)) Phi <- .Scalar2Matrix(Phi)
+  if(!missing(Drift)) Drift <- .Scalar2Matrix(Drift)
+  if(!missing(SigmaVAR)) SigmaVAR <- .Scalar2Matrix(SigmaVAR)
+  if(!missing(Sigma)) Sigma <- .Scalar2Matrix(Sigma)
+  if(!missing(Gamma)) Gamma <- .Scalar2Matrix(Gamma)
+
+  # Fitted object as input (ctStanFit, varest of order 1, or Arima AR(1)); see .FromFittedObject():
+  if(.IsFittedObject(Phi)){
+    .fo <- .FromFittedObject(Phi)
+    Phi <- .fo$Phi
+    if(is.null(Drift)) Drift <- .fo$Drift
+    if(is.null(SigmaVAR)) SigmaVAR <- .fo$SigmaVAR
+    if(is.null(Sigma)) Sigma <- .fo$Sigma
+  }
 #DeltaT = 1; Phi = NULL; SigmaVAR = NULL;
 #Drift = NULL; Sigma = NULL; Gamma = NULL; AddGamma = 1; Stand = 0; Min = 0; Max = 10; Step = 0.05; WhichElements = NULL; Labels = NULL; Col = NULL; Lty = NULL; Title = NULL; Diag = FALSE
 #library(CTmeta); Phi <- myPhi[1:2,1:2]; SigmaVAR <- diag(2)
@@ -545,7 +561,7 @@ SigmaVARPlot <- function(DeltaT = 1, Phi = NULL, SigmaVAR = NULL, Drift = NULL, 
       Phi <- VarEst$Phi
       SigmaVAR <- VarEst$SigmaVAR
     }
-    DiagDt <- DiagDeltaT(Phi = Phi, SigmaVAR = SigmaVAR)
+    DiagDt <- DiagDeltaT(Phi = Phi, SigmaVAR = SigmaVAR, DeltaT = DeltaT)
     #DiagDt <- DiagDeltaT(Drift = Drift, Sigma = Sigma)
     if(is.null(DiagDt$ErrorMessage)){ # TO DO werkt dit?
       #if(is.null(DiagDt$DeltaT_diag != 0)){ # Do not use if 0, that means that there is no solution

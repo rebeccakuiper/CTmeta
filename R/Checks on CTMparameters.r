@@ -3,7 +3,7 @@
 #' Checks on the continuous-time lagged-effects model matrices (like check whether matrices are positive-definite). The interactive web application 'Phi-and-Psi-Plots and Find DeltaT' also contains this functionality, you can find it on my website: \url{https://www.uu.nl/staff/RMKuiper/Websites\%20\%2F\%20Shiny\%20apps}.
 #'
 #' @param Drift Matrix of size q times q of (un)standardized continuous-time lagged effects, called drift matrix. Note that Phi(DeltaT) = expm(Drift*DeltaT). By default, input for Phi is used; only when Phi = NULL, Drift will be used.
-#' It also takes a fitted object from the class "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the (standardized) Drift matrix is extracted.
+#' It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used) and "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX); see example below. From such an object, the (standardized) Drift matrix is extracted.
 #' @param Sigma Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix. By default, input for SigmaVAR is used; only when SigmaVAR = NULL, Sigma will be used.
 #' @param Gamma Optional (either Sigma or Gamma). Stationary covariance matrix, that is, the contemporaneous covariance matrix of the data. By default, input for SigmaVAR is used; only when SigmaVAR = NULL, Gamma will be used.
 #' Note that if Drift and Sigma are known, Gamma can be calculated; hence, only one out of SigmaVAR, Sigma, and Gamma is needed as input.
@@ -45,6 +45,19 @@
 
 
 ChecksCTM <- function(Drift, Sigma = NULL, Gamma = NULL) {
+
+  # A single number (q = 1) is also allowed as input for a matrix; it is turned into a 1 x 1 matrix:
+  if(!missing(Drift)) Drift <- .Scalar2Matrix(Drift)
+  if(!missing(Sigma)) Sigma <- .Scalar2Matrix(Sigma)
+  if(!missing(Gamma)) Gamma <- .Scalar2Matrix(Gamma)
+
+  # Fitted object as input (ctStanFit); see .FromFittedObject():
+  if(.IsFittedObject(Drift)){
+    .fo <- .FromFittedObject(Drift)
+    if(is.null(.fo$Drift)) stop("For a discrete-time model (a 'varest' or 'Arima' object), use CTMparam() first (or use that object as input for the argument Phi in the other functions).", call. = FALSE)
+    Drift <- .fo$Drift
+    if(is.null(Sigma) && is.null(Gamma)) Sigma <- .fo$Sigma
+  }
 
   #  #######################################################################################################################
   #

@@ -4,7 +4,7 @@
 #' Calculates the stationary covariance matrix (Gamma) from the continuous-time (un)standardized lagged effects matrix (Drift) and residual covariance matrix (Sigma). There is also an interactive web application on my website: Standardizing and/or transforming lagged regression estimates (\url{https://www.uu.nl/staff/RMKuiper/Websites\%20\%2F\%20Shiny\%20apps}).
 #'
 #' @param Drift (Un)standardized lagged effects matrix of the first-order continuous-time (CT-VAR(1)) model.
-#' It also takes a fitted object from the class "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the Drift and Sigma matrices are extracted.
+#' It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used) and "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX); see example below. From such an object, the Drift and Sigma matrices are extracted.
 #' @param Sigma Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix.
 #'
 #' @return This function returns the stationary covariance matrix, that is, the contemporaneous covariance matrix of the data.
@@ -34,6 +34,18 @@
 #'
 
 Gamma.fromCTM <- function(Drift, Sigma) {
+
+  # A single number (q = 1) is also allowed as input for a matrix; it is turned into a 1 x 1 matrix:
+  if(!missing(Drift)) Drift <- .Scalar2Matrix(Drift)
+  if(!missing(Sigma)) Sigma <- .Scalar2Matrix(Sigma)
+
+  # Fitted object as input (ctStanFit); see .FromFittedObject():
+  if(.IsFittedObject(Drift)){
+    .fo <- .FromFittedObject(Drift)
+    if(is.null(.fo$Drift)) stop("For a discrete-time model (a 'varest' or 'Arima' object), use CTMparam() first (or use that object as input for the argument Phi in the other functions).", call. = FALSE)
+    Drift <- .fo$Drift
+    if(missing(Sigma) || is.null(Sigma)) Sigma <- .fo$Sigma
+  }
 
   # Checks:
   if(any(class(Drift) == "ctsemFit")){

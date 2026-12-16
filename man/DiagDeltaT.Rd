@@ -10,12 +10,13 @@ DiagDeltaT(
   Drift = NULL,
   Sigma = NULL,
   Gamma = NULL,
-  xstart_DeltaT = 1
+  xstart_DeltaT = 1,
+  DeltaT = 1
 )
 }
 \arguments{
 \item{Phi}{Matrix of size q times q of (un)standardized lagged effects of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
-It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the (standardized) Drift matrix is calculated/extracted.}
+It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used), "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX), "varest" of order 1 (from VAR(..., p = 1) in the vars package), and "Arima" of an AR(1) model (from arima(..., order = c(1, 0, 0)) in the stats package). Since a VAR(p) model with p > 1 and other ARIMA models do not correspond to a first-order continuous-time model, an error is given for those; see example below. From such an object, the (standardized) Drift matrix is calculated/extracted.}
 
 \item{SigmaVAR}{Residual covariance matrix of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.}
 
@@ -26,10 +27,12 @@ It also takes a fitted object from the classes "varest" (from the VAR() function
 \item{Gamma}{Optional (either SigmaVAR, Sigma or Gamma). Stationary covariance matrix, that is, the contemporaneous covariance matrix of the data. By default, input for SigmaVAR is used; only when SigmaVAR = NULL, Gamma will be used.
 Note that if Phi and SigmaVAR (or Drift and Sigma) are known, Gamma can be calculated; hence, only one out of SigmaVAR, Sigma, and Gamma is needed as input.}
 
-\item{xstart_DeltaT}{Optional. Starting value for DeltaT. If you see in the SigmaVAR-plot a DeltaT for which SigmaVAR is diagonal (i.e., the covariances are zero) and the function renders DeltaT_diag = 0 as a solution, then change this start value accordingly. By default, xstart_DeltaT = 1}
+\item{xstart_DeltaT}{Optional. Since all time-intervals are searched, a starting value is no longer needed. When there are multiple solutions and xstart_DeltaT is specified, the solution closest to xstart_DeltaT is reported in DeltaT_diag; otherwise, the smallest one. All solutions are given in DeltaT_diag_all.}
+
+\item{DeltaT}{Optional. The time-interval to which the input Phi (and SigmaVAR) belongs; used to determine the drift matrix from Phi (only relevant for discrete-time input). By default, DeltaT = 1.}
 }
 \value{
-The output renders the time-interval for which the (discrete-time) residual covariance matrix (SigmaVAR) is diagonal (DeltaT_diag), together with that diagonal SigmaVAR and corresponding lagged-effects matrix Phi (i.e., SigmaVAR(DeltaT_diag) and Phi(DeltaT_diag)).
+The output renders the time-interval for which the (discrete-time) residual covariance matrix (SigmaVAR) is diagonal (DeltaT_diag), together with that diagonal SigmaVAR and corresponding lagged-effects matrix Phi (i.e., SigmaVAR(DeltaT_diag) and Phi(DeltaT_diag)). All time-intervals for which SigmaVAR is diagonal are given in DeltaT_diag_all. If there is no such (positive) time-interval, DeltaT_diag = 0 is returned, together with a message. The search is done on a fine grid of time-intervals (in real arithmetic, so also for drift matrices with complex eigenvalues), up to the time-interval at which all lagged effects are practically 0.
 }
 \description{
 Time-interval (DeltaT) for which the (discrete-time) residual covariance matrix (i.e., SigmaVAR(DeltaT)) is diagonal (together with that diagonal SigmaVAR and corresponding lagged-effects matrix Phi). The interactive web application 'Phi-and-Psi-Plots and Find DeltaT' also contains this functionality, you can find it on my website: \url{https://www.uu.nl/staff/RMKuiper/Websites\%20\%2F\%20Shiny\%20apps}.

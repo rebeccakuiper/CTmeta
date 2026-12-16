@@ -4,9 +4,9 @@
 #'
 #' @param DeltaT Optional. The time interval used. By default, DeltaT = 1.
 #' @param Phi Matrix of size q times q of (un)standardized lagged effects. Note that the Phi (or Drift) matrix should be standardized to make a fair comparison between cross-lagged effects.
-#' It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the (standardized) Phi/Drift matrix is calculated/extracted.
+#' It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used), "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX), "varest" of order 1 (from VAR(..., p = 1) in the vars package), and "Arima" of an AR(1) model (from arima(..., order = c(1, 0, 0)) in the stats package). Since a VAR(p) model with p > 1 and other ARIMA models do not correspond to a first-order continuous-time model, an error is given for those; see example below. From such an object, the (standardized) Phi/Drift matrix is calculated/extracted.
 #' @param Drift Optional (either Phi or Drift). Underling continuous-time lagged effects matrix (i.e., Drift matrix) of the discrete-time lagged effects matrix Phi(DeltaT). By default, input for Phi is used; only when Phi = NULL, Drift will be used.
-#' @param Stand Optional. Indicator for whether Phi (or Drift) should be standardized (1) or not (0). In case Stand = 1, one of the following matrices should be input as well: SigmaVAR, Sigma, or Gamma (or it is subtracted from a varest or ctsemFit object). By default, Stand = 0.
+#' @param Stand Optional. Indicator for whether Phi (or Drift) should be standardized (1) or not (0). In case Stand = 1, one of the following matrices should be input as well: SigmaVAR, Sigma, or Gamma (or it is extracted from a fitted object). By default, Stand = 0.
 #' @param SigmaVAR Optional (if Stand = 1, then either SigmaVAR, Sigma, or Gamma needed). Residual covariance matrix of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
 #' @param Sigma Optional (if Stand = 1, then either SigmaVAR, Sigma, or Gamma needed). Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix.
 #' @param Gamma Optional (either SigmaVAR, Sigma or Gamma). Stationary covariance matrix, that is, the contemporaneous covariance matrix of the data.
@@ -73,6 +73,10 @@
 #'
 #' # Example 2.2: standardized Phi #
 #' ggPhiPlot(DeltaT, out_VAR, Stand = 1)
+#' # Example 2.3: a fitted object from the ctsem package (class 'ctStanFit') can be used in the same way #
+#' # fit <- ctsem::ctFit(datalong = ..., model = ...)
+#' # ggPhiPlot(Phi = fit)            # unstandardized Phi(DeltaT), based on the (posterior means of the) drift matrix
+#' # ggPhiPlot(Phi = fit, Stand = 1) # standardized Phi(DeltaT), also using the diffusion matrix
 #'
 #'
 #' ## Example 3: Change plot options ##
@@ -97,6 +101,22 @@
 
 
 ggPhiPlot <- function(DeltaT = 1, Phi = NULL, Drift = NULL, Stand = 0, SigmaVAR = NULL, Sigma = NULL, Gamma = NULL, Min = 0, Max = 10, Step = 0.05, WhichElements = NULL, Labels = NULL, Col = NULL, Lty = NULL, Title = NULL, MaxMinPhi = FALSE) {
+
+  # A single number (q = 1) is also allowed as input for a matrix; it is turned into a 1 x 1 matrix:
+  if(!missing(Phi)) Phi <- .Scalar2Matrix(Phi)
+  if(!missing(Drift)) Drift <- .Scalar2Matrix(Drift)
+  if(!missing(SigmaVAR)) SigmaVAR <- .Scalar2Matrix(SigmaVAR)
+  if(!missing(Sigma)) Sigma <- .Scalar2Matrix(Sigma)
+  if(!missing(Gamma)) Gamma <- .Scalar2Matrix(Gamma)
+
+  # Fitted object as input (ctStanFit, varest of order 1, or Arima AR(1)); see .FromFittedObject():
+  if(.IsFittedObject(Phi)){
+    .fo <- .FromFittedObject(Phi)
+    Phi <- .fo$Phi
+    if(is.null(Drift)) Drift <- .fo$Drift
+    if(is.null(SigmaVAR)) SigmaVAR <- .fo$SigmaVAR
+    if(is.null(Sigma)) Sigma <- .fo$Sigma
+  }
 # DeltaT = 1; Drift = NULL; Stand = 0; SigmaVAR = NULL; Sigma = NULL; Gamma = NULL; Min = 0; Max = 10; Step = 0.05; WhichElements = NULL; Labels = NULL; Col = NULL; Lty = NULL; Title = NULL; MaxMinPhi = FALSE
 # library(expm); library(purrr); library(ggplot2); library(dplyr); library(ggpubr) # library(tidyverse)
 # library(CTmeta); Phi <- myPhi[1:2,1:2]

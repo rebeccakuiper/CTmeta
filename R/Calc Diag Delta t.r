@@ -3,15 +3,16 @@
 #' Time-interval (DeltaT) for which the (discrete-time) residual covariance matrix (i.e., SigmaVAR(DeltaT)) is diagonal (together with that diagonal SigmaVAR and corresponding lagged-effects matrix Phi). The interactive web application 'Phi-and-Psi-Plots and Find DeltaT' also contains this functionality, you can find it on my website: \url{https://www.uu.nl/staff/RMKuiper/Websites\%20\%2F\%20Shiny\%20apps}.
 #'
 #' @param Phi Matrix of size q times q of (un)standardized lagged effects of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
-#' It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the (standardized) Drift matrix is calculated/extracted.
+#' It also takes a fitted object from the classes "ctStanFit" (from the ctFit()/ctStanFit() function in the current ctsem package (version 3 and later); the posterior means (or, with optimize = TRUE, point estimates) of the drift and diffusion matrices are used), "ctsemFit" (from the ctFit() function in older ctsem versions, now in ctsemOMX), "varest" of order 1 (from VAR(..., p = 1) in the vars package), and "Arima" of an AR(1) model (from arima(..., order = c(1, 0, 0)) in the stats package). Since a VAR(p) model with p > 1 and other ARIMA models do not correspond to a first-order continuous-time model, an error is given for those; see example below. From such an object, the (standardized) Drift matrix is calculated/extracted.
 #' @param SigmaVAR Residual covariance matrix of the first-order discrete-time vector autoregressive (DT-VAR(1)) model.
 #' @param Drift Optional (either Phi or Drift). Underling first-order continuous-time lagged effects matrix (i.e., Drift matrix) of the discrete-time lagged effects matrix Phi(DeltaT). By default, input for Phi is used; only when Phi = NULL, Drift will be used.
 #' @param Sigma Optional (either SigmaVAR, Sigma or Gamma). Residual covariance matrix of the first-order continuous-time (CT-VAR(1)) model, that is, the diffusion matrix. By default, input for SigmaVAR is used; only when SigmaVAR = NULL, Sigma will be used.
 #' @param Gamma Optional (either SigmaVAR, Sigma or Gamma). Stationary covariance matrix, that is, the contemporaneous covariance matrix of the data. By default, input for SigmaVAR is used; only when SigmaVAR = NULL, Gamma will be used.
 #' Note that if Phi and SigmaVAR (or Drift and Sigma) are known, Gamma can be calculated; hence, only one out of SigmaVAR, Sigma, and Gamma is needed as input.
-#' @param xstart_DeltaT Optional. Starting value for DeltaT. If you see in the SigmaVAR-plot a DeltaT for which SigmaVAR is diagonal (i.e., the covariances are zero) and the function renders DeltaT_diag = 0 as a solution, then change this start value accordingly. By default, xstart_DeltaT = 1
+#' @param xstart_DeltaT Optional. Since all time-intervals are searched, a starting value is no longer needed. When there are multiple solutions and xstart_DeltaT is specified, the solution closest to xstart_DeltaT is reported in DeltaT_diag; otherwise, the smallest one. All solutions are given in DeltaT_diag_all.
+#' @param DeltaT Optional. The time-interval to which the input Phi (and SigmaVAR) belongs; used to determine the drift matrix from Phi (only relevant for discrete-time input). By default, DeltaT = 1.
 #'
-#' @return The output renders the time-interval for which the (discrete-time) residual covariance matrix (SigmaVAR) is diagonal (DeltaT_diag), together with that diagonal SigmaVAR and corresponding lagged-effects matrix Phi (i.e., SigmaVAR(DeltaT_diag) and Phi(DeltaT_diag)).
+#' @return The output renders the time-interval for which the (discrete-time) residual covariance matrix (SigmaVAR) is diagonal (DeltaT_diag), together with that diagonal SigmaVAR and corresponding lagged-effects matrix Phi (i.e., SigmaVAR(DeltaT_diag) and Phi(DeltaT_diag)). All time-intervals for which SigmaVAR is diagonal are given in DeltaT_diag_all. If there is no such (positive) time-interval, DeltaT_diag = 0 is returned, together with a message. The search is done on a fine grid of time-intervals (in real arithmetic, so also for drift matrices with complex eigenvalues), up to the time-interval at which all lagged effects are practically 0.
 #' @author Rebecca M. Kuiper
 #' @importFrom expm expm
 #' @importFrom nleqslv nleqslv
@@ -84,12 +85,30 @@
 #'
 
 
-DiagDeltaT <- function(Phi = NULL, SigmaVAR = NULL, Drift = NULL, Sigma = NULL, Gamma = NULL, xstart_DeltaT = 1) {
+DiagDeltaT <- function(Phi = NULL, SigmaVAR = NULL, Drift = NULL, Sigma = NULL, Gamma = NULL, xstart_DeltaT = 1, DeltaT = 1) {
+
+  # A single number (q = 1) is also allowed as input for a matrix; it is turned into a 1 x 1 matrix:
+  if(!missing(Phi)) Phi <- .Scalar2Matrix(Phi)
+  if(!missing(Drift)) Drift <- .Scalar2Matrix(Drift)
+  if(!missing(SigmaVAR)) SigmaVAR <- .Scalar2Matrix(SigmaVAR)
+  if(!missing(Sigma)) Sigma <- .Scalar2Matrix(Sigma)
+  if(!missing(Gamma)) Gamma <- .Scalar2Matrix(Gamma)
+
+  # Fitted object as input (ctStanFit, varest of order 1, or Arima AR(1)); see .FromFittedObject():
+  if(.IsFittedObject(Phi)){
+    .fo <- .FromFittedObject(Phi)
+    Phi <- .fo$Phi
+    if(is.null(Drift)) Drift <- .fo$Drift
+    if(is.null(SigmaVAR)) SigmaVAR <- .fo$SigmaVAR
+    if(is.null(Sigma)) Sigma <- .fo$Sigma
+  }
   #Phi = NULL; SigmaVAR = NULL; Drift = NULL; Sigma = NULL; Gamma = NULL; xstart_DeltaT = 1
   #xstart_DeltaT <- 1
 
-  DeltaT <- 1 # Needed for determining B/Drift.
-  # Btw Cannot use it as option, yet, then I have to change code such that DeltaT_diag is adjusted accordingly (by transfarming Phi).
+  # DeltaT: the time-interval to which the input Phi (and SigmaVAR) belongs; needed for determining the drift matrix from Phi.
+  if(length(DeltaT) != 1 || !is.numeric(DeltaT) || DeltaT <= 0){
+    stop("The argument DeltaT should be one positive number.", call. = FALSE)
+  }
 
   # Needed: check on CTM param, Phi, and Gamma
 
@@ -238,303 +257,95 @@ DiagDeltaT <- function(Phi = NULL, SigmaVAR = NULL, Drift = NULL, Sigma = NULL, 
     q <- dim(Phi)[1]
   }
 
-  # CHECKs and calculate corresponding Gamma (Check all matrices pos def and B=-Drift also not complex)
+  # CHECKs (Check all matrices pos def and B=-Drift also not complex)
+  Drift <- as.matrix(Drift)
+  Gamma <- as.matrix(Gamma)
+  q <- nrow(Drift)
   outcome.GammaAndChecks <- ChecksCTM(Drift, Gamma = Gamma)
-  #Gamma <- outcome.GammaAndChecks$Gamma
-  ChecksAreFine <- outcome.GammaAndChecks$ChecksAreFine
   errorMatrices <- outcome.GammaAndChecks$error
 
   message_start <- "No message / warning / error. Hence, there is positive DeltaT for which the diagonals/variances in SigmaVAR are positive (and off-diagonals 0)."
   message <- message_start
+  message_startvalues <- "Note: all time-intervals are searched, so a starting value is no longer needed. The argument xstart_DeltaT is only used to choose between multiple solutions: when it is specified, the solution closest to it is reported in DeltaT_diag (by default, the smallest one); all solutions are given in DeltaT_diag_all."
 
-  message_startvalues <- "In case the Psi-plot/SigmaVAR-plot does show a solution (or another solution) for DeltaT such that Psi is diagonal (i.e., the covariances are 0), \n
-  alter the starting value for 'DeltaT_diag'. Notably, by default, the value 1 is used."
-  # Note that in theory the starting values for the q variances can be a problem as well:
-  # I may want to adjust that first 9depending on the solution and message obtained).
-  if(is.null(xstart_DeltaT)){
-    xstart_DeltaT <- 1
+  # SigmaVAR(DeltaT) = Gamma - Phi(DeltaT) Gamma Phi(DeltaT)^T, with Phi(DeltaT) = expm(Drift * DeltaT).
+  # Search over all time-intervals for which the off-diagonals of SigmaVAR(DeltaT) are all 0 (real arithmetic, so it also works for complex eigenvalues).
+  .SigmaVAR_dt <- function(dt){
+    P <- expm(Drift * dt)
+    Gamma - P %*% Gamma %*% t(P)
+  }
+  sdG <- sqrt(diag(Gamma))
+  .OffDiag <- function(dt){ # off-diagonals, scaled by the stationary SDs (so on a correlation-like scale)
+    S <- .SigmaVAR_dt(dt) / (sdG %o% sdG)
+    S[upper.tri(S)]
+  }
+
+  DeltaT_all <- numeric(0)
+  if(q == 1){
+    message <- "Since q = 1, SigmaVAR is a 1 x 1 matrix (a variance), which is diagonal for every DeltaT. Hence, there is no specific DeltaT for which SigmaVAR is diagonal."
   }else{
-    if(length(xstart_DeltaT) != 1){
-      message_startvalues <- "The starting value for 'DeltaT_diag' should be 1 number. \n Since it is not the case, the value 1 is used."
-      #cat(message_startvalues)
-      xstart_DeltaT <- 1
-    }
-  }
-  #
-  xstart <- c(rep(1,q), xstart_DeltaT)
-
-
-  EigenPhi <- eigen(Phi)
-  eigenvaluesPhi <- EigenPhi$val
-  D_Phi <- diag( eigenvaluesPhi )
-  V <- EigenPhi$vectors
-  invV <- solve(V)
-
-  Q = invV %*% Gamma %*% t(invV)
-  DD = eigenvaluesPhi %*% t(eigenvaluesPhi)
-
-
-  # General set of equations/restrictions
-  SolveForSigmaAndDelta_fie <- function(q, Q, invV, DD) {
-    teller = 0
-    function(x) {
-      y <- numeric((q+1)*q/2)
-      for(i in 1:q){
-        for(j in i:q){
-          teller = teller + 1
-          sum = 0
-          for(h in 1:q){
-            sum = sum + x[h] * (invV[j,h] * invV[i,h])
-          }
-          y[teller] <- Q[i,j] - sum - Q[i,j] * (DD[i,j]^x[q+1])
-        }
-      }
-      y
-    }
-  }
-  SolveForSigmaAndDelta <- SolveForSigmaAndDelta_fie(q, Q, invV, DD)
-  #
-  # Note that there are (q+1)*q/2 equations/restrictions and q+1 unknowns, so if q > 2 delete (the last) (q+1)*(q-2)/2 lines!
-  # If q >= 5, then, some equations are not inspected...
-  #
-  # Next, the first q+1 equations
-  SolveForSigmaAndDelta_first_fie <- function(q, Q, invV, DD) {
-    teller = 0
-    function(x) {
-      y <- numeric(q+1)
-      for(i in 1:q){
-        if (teller == q+1+1){ break }
-        for(j in i:q){
-          teller = teller + 1
-          if (teller == q+1+1){ break }
-          sum = 0
-          for(h in 1:q){
-            sum = sum + x[h] * (invV[j,h] * invV[i,h])
-          }
-          y[teller] <- Q[i,j] - sum - Q[i,j] * (DD[i,j]^x[q+1])
-        }
-      }
-      y
-    }
-  }
-  SolveForSigmaAndDelta_first <- SolveForSigmaAndDelta_first_fie(q, Q, invV, DD)
-  #
-  #xstart <- rep(1,q+1)
-  #xstart <- c(diag(SigmaVAR), 1)
-  #SolveForSigmaAndDelta_first(xstart)
-  fstart_first <- SolveForSigmaAndDelta_first(xstart)
-  if(all(is.nan(fstart_first) == FALSE) == FALSE){
-    message_nan <- "For the first (q+1) equations, the starting values for the q variances and for DeltaT_diag do not render values from the function."
-    #cat(message_nan)
-  }
-
-
-  # Note that there are (q+1)*q/2 equations and q+1 unknowns, so if q > 2 delete (the last) (q+1)*(q-2)/2 lines!
-  # Next, the last q+1 equations
-  SolveForSigmaAndDelta_last_fie <- function(q, Q, invV, DD) {
-    teller = 0
-    function(x) {
-      y <- numeric(q+1)
-      for(i in q:1){
-        if (teller == q+1+1){ break }
-        for(j in q:i){
-          teller = teller + 1
-          if (teller == q+1+1){ break }
-          sum = 0
-          for(h in 1:q){
-            sum = sum + x[h] * (invV[j,h] * invV[i,h])
-          }
-          y[teller] <- Q[i,j] - sum - Q[i,j] * (DD[i,j]^x[q+1])
-        }
-      }
-      y
-    }
-  }
-  SolveForSigmaAndDelta_last <- SolveForSigmaAndDelta_last_fie(q, Q, invV, DD)
-  #
-  #xstart <- rep(1,q+1)
-  #xstart <- rep(0.2,q+1)
-  #xstart <- rep(0.4,q+1)
-  #xstart <- c(diag(SigmaVAR), 1)
-  #SolveForSigmaAndDelta_last(xstart)
-  fstart_last <- SolveForSigmaAndDelta_last(xstart)
-  if(all(is.nan(fstart_last) == FALSE) == FALSE){
-    if(all(is.nan(fstart_first) == FALSE) == FALSE){
-      message_nan <- "For the first and last (q+1) equations, the starting values for the q variances and for DeltaT_diag do not render values from the function."
-      #cat(message_nan)
+    ev <- eigen(Drift, only.values = TRUE)$values
+    if(any(Re(ev) >= 0)){
+      message <- "Not all (real parts of the) eigenvalues of the drift matrix are negative (i.e., the process is not stationary). Hence, DeltaT_diag could not be determined."
     }else{
-      message_nan <- "For the last (q+1) equations, the starting values for the q variances and for DeltaT_diag do not render values from the function."
-      #cat(message_nan)
-    }
-  }
-
-  # Note: If there is a solution to all equations, then this is also a solution to the subset.
-  #However, the subset can have more solutions, not only the solution for all equations.
-  # In that sense, multiple starting values should be used. But, I did not do that here.
-  # I do check whether the found solution is in agreement with all equations.
-
-
-  # Find solutions based on subsets of equations
-  #
-  #if (!require("nleqslv")) install.packages("nleqslv")
-  #library(nleqslv)
-  #
-  #xstart <- rep(0.2,q+1)
-  #
-  sol_first <- nleqslv(xstart, SolveForSigmaAndDelta_first, control=list(btol=.001, allowSingular = TRUE)) #, method="Newton")
-  DiagAndDelta_first <- sol_first$x
-  #
-  sol_last <- nleqslv(xstart, SolveForSigmaAndDelta_last, control=list(btol=.01))
-  DiagAndDelta_last <- sol_last$x
-  #
-  #sol_first$x
-  #sol_last$x
-  #
-  # Function terminated if sol_first$termcd does not equal 1 (and 1 is "Function criterion is near zero. Convergence of function values has been achieved.")
-  if(sol_first$termcd != 1 & sol_last$termcd != 1){ # Both terminated
-    message_termcd <- "The nleqslv-function terminated (for the first and last q+1 equations)."
-    #cat(message_termcd)
-    Terminated = 3 # = both terminated
-  }else{ # Not both terminated, but one or none
-    Terminated = 0 # = none terminated
-    if(sol_first$termcd != 1){
-      message_termcd <- "The nleqslv-function terminated (for the first q+1 equations)."
-      #cat(message_termcd)
-      Terminated = 1 # = first terminated
-    }
-    if(sol_last$termcd != 1){
-      message_termcd <- "The nleqslv-function terminated (for the last q+1 equations)."
-      #cat(message_termcd)
-      Terminated = 2 # = last terminated
-    }
-  }
-
-  # Check whether the solution from part of the equations are in agreement with all equations.
-  sol_All_first = 0
-  sol_All_last = 0
-  if(Terminated == 0 | Terminated == 1){
-    if(all(abs(SolveForSigmaAndDelta(sol_first$x)) < 0.000001)){
-      sol_All_first = 1
-    }
-  }
-  if(Terminated == 0 | Terminated == 2){
-    if(all(abs(SolveForSigmaAndDelta(sol_last$x)) < 0.000001)){
-      sol_All_last = 1
-    }
-  }
-  #
-  # If q > 4, then some equations not inspected.
-  # Hence, if q > 4 and both do not render a solution to all equations, then look at other equations as wel!
-  #if(q > 4 & sol_All_first == 0 & sol_All_last == 0){
-  #  cat("'q > 4 & sol_All_first == 0 & sol_All_last == 0' happened. \n
-  #        Note that there is now also not a zero solution - which should always exist.")
-  #  # Then, inspect the (q+1)*(q-4)/2 not seen equations. See how many sets of q+1 needed.
-  #  # Notably, using other subsets or other starting values can help as well.
-  #}
-
-
-
-  if(sol_All_first == 1 & sol_All_last == 1){ # Then, both have a solution
-
-    if(DiagAndDelta_first[q+1] > 0.0001 | DiagAndDelta_last[q+1] > 0.0001){ # Then, at least one positive DeltaT
-      if(abs(DiagAndDelta_first[q+1] - DiagAndDelta_last[q+1]) < 0.0001){ # Then, same solution for DeltaT
-        DiagAndDelta <- DiagAndDelta_first
-        #
-        message_DiagAndDelta <- "There are two solutions and they are the same."
-        #cat(message_DiagAndDelta)
-      }else{ # Note same solution
-        if(DiagAndDelta_first[q+1] > 0.0001 & DiagAndDelta_last[q+1] > 0.0001){ # Then, both positive solution and highest may be infinity, so take lowest one.
-          DiagAndDelta <- DiagAndDelta_last
-          if(DiagAndDelta_first[q+1] < DiagAndDelta_last[q+1]){
-            DiagAndDelta <- DiagAndDelta_first
-          }
-          #
-          message_DiagAndDelta <- "There are two positive solutions, the lowest DeltaT is used."
-          #cat(message_DiagAndDelta)
-        }else{ # Then, only one positive and thus take highest one.
-          DiagAndDelta <- DiagAndDelta_last
-          if(DiagAndDelta_first[q+1] > DiagAndDelta_last[q+1]){
-            DiagAndDelta <- DiagAndDelta_first
-          }
-          #
-          message_DiagAndDelta <- "There are two solutions, but only one positive DeltaT."
-          #cat(message_DiagAndDelta)
+      # Grid up to the time-interval at which all lagged effects are (practically) 0 (beyond that, SigmaVAR(DeltaT) equals Gamma)
+      t_max <- log(1e6) / min(abs(Re(ev)))
+      n_grid <- 5000
+      if(any(abs(Im(ev)) > 1e-12)){ # oscillation: at least 100 grid points per period
+        period <- 2 * pi / max(abs(Im(ev)))
+        n_grid <- max(n_grid, ceiling(100 * t_max / period))
+      }
+      n_grid <- min(n_grid, 50000)
+      dts <- seq(0, t_max, length.out = n_grid + 1)[-1]
+      F <- t(vapply(dts, .OffDiag, numeric(q*(q-1)/2)))
+      if(q == 2) F <- matrix(F, ncol = 1)
+      # Roots per off-diagonal element (sign changes on the grid, refined with uniroot)
+      candidates <- numeric(0)
+      for(k in 1:ncol(F)){
+        f_k <- function(dt) .OffDiag(dt)[k]
+        s <- sign(F[, k])
+        idx <- which(s[-1] * s[-length(s)] < 0)
+        candidates <- c(candidates, dts[which(s == 0)])
+        for(i in idx){
+          candidates <- c(candidates, uniroot(f_k, c(dts[i], dts[i+1]), tol = 1e-12)$root)
         }
       }
-      if(any(DiagAndDelta[1:q] < 0)){ # All variances should be positive
-        message <- "There is no positive DeltaT such that SigmaVAR is a 'positive diagonal' matrix. \n That is, the solution contains one or more negative variances."
-        #cat(message)
+      # A solution: all off-diagonals are 0 at that DeltaT
+      candidates <- sort(candidates)
+      for(dt in candidates){
+        if(max(abs(.OffDiag(dt))) < 1e-6 & !any(abs(DeltaT_all - dt) < 1e-6)){
+          DeltaT_all <- c(DeltaT_all, dt)
+        }
       }
-    }else{ # Then, both < 0.0001 and probably (at least one) near 0.
-      message <- "There is no non-negative DeltaT such that SigmaVAR is a diagonal matrix. \n Only for DeltaT approximately 0, it is (approximately) a 0-matrix."
-      #cat(message)
-      #
-      message_DiagAndDelta <- "There are two solutions and both are negative. At least one of them is probaly near zero."
-      #cat(message_DiagAndDelta)
-      #
-      # If q > 4, inspect the (q+1)*(q-4)/2 not seen equations. See how many sets of q+1 needed.
-      # Notably, using other subsets or other starting values can help as well.
+      if(length(DeltaT_all) == 0){
+        message <- "There is no positive DeltaT such that SigmaVAR is a diagonal matrix. \n Only for DeltaT approximately 0, it is (approximately) a 0-matrix (which is diagonal when the diffusion matrix Sigma is diagonal)."
+      }
     }
-
-
-  }else if(sol_All_first == 0 & sol_All_last == 0){ # Then, both have no solution
-
-    message_DiagAndDelta <- "There are no solutions (in agreement with all the equations)."
-    message <- "There is no non-negative DeltaT such that SigmaVAR is a 'positive diagonal' matrix. \n Only for DeltaT approximately 0, it is (approximately) a 0-matrix."
-
-  }else{ #Only one of them has a solution
-
-    #Only one of them has a solution, obtain that one:
-    if(sol_All_first == 1){DiagAndDelta <- DiagAndDelta_first}
-    if(sol_All_last == 1){DiagAndDelta <- DiagAndDelta_last}
-
-    # Check positive DeltaT and positive variances/diagonals:
-    if(DiagAndDelta[q+1] < 0.0001 & any(DiagAndDelta[1:q] < 0)){
-      message <- "There is no non-negative DeltaT such that SigmaVAR is a 'positive diagonal' matrix. \n Only for DeltaT approximately 0, it is (approximately) a 0-matrix."
-      #cat(message)
-      #
-      # If q > 4, inspect the (q+1)*(q-4)/2 not seen equations. See how many sets of q+1 needed.
-      # Notably, using other subsets or other starting values can help as well.
-    }else if(DiagAndDelta[q+1] < 0.0001){
-      message <- "There is no non-negative DeltaT such that SigmaVAR is a diagonal matrix. \n Only for DeltaT approximately 0, it is (approximately) a 0-matrix."
-      #cat(message)
-      #
-      # If q > 4, inspect the (q+1)*(q-4)/2 not seen equations. See how many sets of q+1 needed.
-      # Notably, using other subsets or other starting values can help as well.
-    }else if(any(DiagAndDelta[1:q] < 0)){ # All variants should be positive
-      message <- "There is no positive DeltaT such that SigmaVAR is a 'positive diagonal' matrix. \n That is, the solution contains one or more negative variances."
-      #cat(message)
-    }
-
-    }
-
+  }
 
   if(message == message_start){
 
-    S <- matrix(0,q,q)
-    for(i in 1:q){
-    S[i,i] <- DiagAndDelta_first[i]
+    # Report the smallest solution, or (if xstart_DeltaT is specified) the one closest to xstart_DeltaT
+    if(!missing(xstart_DeltaT) && length(xstart_DeltaT) == 1 && is.numeric(xstart_DeltaT)){
+      DeltaT <- DeltaT_all[which.min(abs(DeltaT_all - xstart_DeltaT))]
+    }else{
+      DeltaT <- DeltaT_all[1]
     }
-    DeltaT <- DiagAndDelta_first[q+1]
+    if(length(DeltaT_all) > 1){
+      message <- paste0(message, " \n There are multiple solutions (see DeltaT_diag_all); DeltaT_diag = ", signif(DeltaT, 6), " is reported.")
+    }
 
-    Phi_DeltaT <- V %*% (D_Phi^DeltaT) %*% invV
+    Phi_DeltaT <- expm(Drift * DeltaT)
+    S <- .SigmaVAR_dt(DeltaT)
+    S[upper.tri(S) | lower.tri(S)] <- 0 # off-diagonals are 0 (up to numerical precision)
 
-    #Gamma <- Gamma.fromVAR <- function(Phi_DeltaT, S)
-    # Note: sqrt(diag(diag(Gamma))) is NOT used here -- for a 1x1 Gamma, diag(x) with a single
-    # non-integer x is R's "create an x-by-x identity matrix" shorthand (see ?diag), not "a 1x1
-    # matrix containing x"; and Check_Gamma()-style validation elsewhere in this package explicitly
-    # allows Gamma to be a bare scalar (not a matrix at all) when q = 1, which diag()/nrow() on
-    # their own don't handle either. Coercing via as.matrix(Gamma) first makes both
-    # diag(sqrt(diag(.)), nrow = nrow(.)) safe and correct for every q, including q = 1 (see
-    # Calc CovMx stand Phi.r).
-    Gamma_mat <- as.matrix(Gamma)
-    Sxy <- diag(sqrt(diag(Gamma_mat)), nrow = nrow(Gamma_mat))
+    Sxy <- diag(sqrt(diag(Gamma)), nrow = nrow(Gamma))
     Gamma_s <- solve(Sxy) %*% Gamma %*% solve(Sxy)
     Phi_DeltaT_s <- solve(Sxy) %*% Phi_DeltaT %*% Sxy
     S_s <- solve(Sxy) %*% S %*% solve(Sxy)
 
-
     final <- list(DeltaT_diag = DeltaT,
+                  DeltaT_diag_all = DeltaT_all,
                   message = message,
                   Phi_DeltaT_diag = Phi_DeltaT,
                   SigmaVAR_DeltaT_diag = S,
@@ -542,39 +353,19 @@ DiagDeltaT <- function(Phi = NULL, SigmaVAR = NULL, Drift = NULL, Sigma = NULL, 
                   StandPhi_DeltaT_diag = Phi_DeltaT_s,
                   StandSigmaVAR_DeltaT_diag = S_s,
                   Gamma_s = Gamma_s,
-                  #MaxDiff_IfNonzeroIndicationMultipleSolutions = max(abs(DiagAndDelta_first - DiagAndDelta_last)),
-                  errorMatrices=errorMatrices,
-                  message_startvalues=message_startvalues)
-
-    if(q > 4){
-      Warning <- "Since q > 4, some equations in calculating DeltaT_diag were not used. \n
-                    When from the Psi-plot/SigmaVAR-plot it is clear that there exist a positive (non-zero) 'DeltaT_diag' solution and \n
-                    adjusting the starting value accordingly does not help, please contact me (r.m.kuiper@uu.nl). \n
-                    Then, I will add a part to the code where the currently un-used equations are inspected."
-      # Note that in theory the starting values for the q variances can be a problem as well:
-      # I may want to adjust that first 9depending on the solution and message obtained).
-      print(Warning)
-
-      final <- append(final, list(Warning=Warning))
-
-    }
+                  errorMatrices = errorMatrices,
+                  message_startvalues = message_startvalues)
 
   }else{
     final <- list(DeltaT_diag = 0,
+                  DeltaT_diag_all = DeltaT_all,
                   message = message,
                   Phi_DeltaT_diag = diag(q),
-                  SigmaVAR_DeltaT_diag = matrix(0,q,q),
+                  SigmaVAR_DeltaT_diag = matrix(0, q, q),
                   errorMatrices = errorMatrices,
                   message_startvalues = message_startvalues)
   }
 
   return(final)
-
-  # if (is.null(ErrorMessage)){
-  #   invisible(ErrorMessage)
-  #   return(final)
-  # }else{
-  #   return(ErrorMessage)
-  # }
 
 }
