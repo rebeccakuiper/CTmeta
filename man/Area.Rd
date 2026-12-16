@@ -13,9 +13,18 @@ Area(DeltaT = 1, Phi = NULL, Drift = NULL, t_min = 0, t_max = "inf")
 It also takes a fitted object from the classes "varest" (from the VAR() function in vars package) and "ctsemFit" (from the ctFit() function in the ctsem package); see example below. From such an object, the (standardized) Drift matrix is calculated/extracted.}
 
 \item{Drift}{Optional (either Phi or Drift). Matrix of size q times q of (un)standardized continuous-time lagged effects, called drift matrix. Note that Phi(DeltaT) = expm(Drift*DeltaT). By default, input for Phi is used; only when Phi = NULL, Drift will be used.}
+
+\item{t_min}{Optional. The lower bound of the time-interval range (used for Area_range and absArea_range). By default, t_min = 0.}
+
+\item{t_max}{Optional. The upper bound of the time-interval range (used for Area_range and absArea_range). By default, t_max = "inf", that is, infinity.}
 }
 \value{
-The output renders, per element (i,j), the area under the curve for Phi_ij.
+The output renders, per element (i,j), the area under the curve for Phi_ij:
+\item{Area}{The area under the curve of Phi_ij(DeltaT) for DeltaT from 0 to infinity. Areas below zero (where Phi_ij is negative) are subtracted from areas above zero.}
+\item{Area_range}{The area under the curve of Phi_ij(DeltaT) for DeltaT from t_min to t_max (with negative areas subtracted).}
+\item{absArea}{The absolute area under the curve, that is, the area between the curve of Phi_ij(DeltaT) and zero for DeltaT from 0 to infinity, where areas below zero are added (instead of subtracted); i.e., the integral of |Phi_ij(DeltaT)|. Computed exactly per segment between the time-intervals at which Phi_ij(DeltaT) is zero.}
+\item{absArea_range}{The absolute area under the curve for DeltaT from t_min to t_max.}
+\item{ZeroCrossings}{A list with, per element (i,j) (named "Phi_ij"), the time-intervals at which Phi_ij(DeltaT) changes sign (in the full range, from 0 to infinity; for t_max = "inf", searched up to the time-interval at which Phi(DeltaT) has practically vanished).}
 }
 \description{
 Area under the curves in the Phi(DeltaT)-plot, for time-intervals from 0 to infinity and optionally for a user-specified range. The interactive web application 'Phi-and-Psi-Plots and Find DeltaT' also contains this functionality, you can find it on my website: \url{https://www.uu.nl/staff/RMKuiper/Websites\%20\%2F\%20Shiny\%20apps}.
@@ -47,6 +56,13 @@ Area(DeltaT, Drift = Drift)
 
 # If, for instance, the time-interval range from 1 to 2 should be inspected (and not 0 to infinity), then use:
 Area(DeltaT, Phi, t_min = 1, t_max = 2)
+
+# The absolute areas (where negative areas are added instead of subtracted) are given by absArea and absArea_range;
+# they differ from Area and Area_range only for elements Phi_ij(DeltaT) that change sign:
+out <- Area(DeltaT, Drift = Drift)
+out$Area
+out$absArea
+out$ZeroCrossings
 
 
 # Note that the function 'PhiPlot' can help for visualization of the curves in the Phi(DeltaT)-plot.
